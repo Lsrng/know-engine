@@ -1,0 +1,47 @@
+# ---------- 本地/私有配置（不提交） ----------
+# 主配置与所有 profile 变体（如 application-local.yaml、application-dev.yaml）
+src/main/resources/application.yaml
+src/main/resources/application.yml
+src/main/resources/application-*.yaml
+src/main/resources/application-*.yml
+**/application-local.yaml
+**/application-local.yml
+
+# 环境变量 / 密钥 / 证书
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.jks
+
+# ---------- AI / Skill 本地文件（不提交） ----------
+.agents/skills/
+.codebuddy/skills/
+skills-lock.json
+
+# ---------- 构建产物 ----------
+target/
+build/
+out/
+!**/src/main/**/target/
+!**/src/test/**/target/
+!.mvn/wrapper/maven-wrapper.jar
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+.springBeans
+.sts4-cache
+
+# ---------- 日志与系统文件 ----------
+*.log
+.DS_Store
+Thumbs.db
