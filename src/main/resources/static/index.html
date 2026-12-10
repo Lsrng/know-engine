@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识问答 · 骨架验收</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+        }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            background: #f5f6f8;
+            color: #1f2329;
+        }
+        main {
+            width: min(720px, calc(100% - 32px));
+            margin: 64px 0;
+            padding: 32px;
+            background: #fff;
+            border: 1px solid #e5e6eb;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.04);
+        }
+        h1 {
+            margin: 0 0 8px;
+            font-size: 22px;
+        }
+        .hint {
+            margin: 0 0 24px;
+            font-size: 13px;
+            color: #86909c;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        textarea {
+            width: 100%;
+            min-height: 96px;
+            box-sizing: border-box;
+            padding: 12px;
+            font: inherit;
+            line-height: 1.5;
+            border: 1px solid #c9cdd4;
+            border-radius: 8px;
+            resize: vertical;
+        }
+        textarea:focus {
+            outline: 2px solid #165dff;
+            outline-offset: 1px;
+            border-color: #165dff;
+        }
+        button {
+            margin-top: 12px;
+            padding: 10px 20px;
+            font: inherit;
+            font-weight: 600;
+            color: #fff;
+            background: #165dff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        button:disabled {
+            background: #94bfff;
+            cursor: not-allowed;
+        }
+        .answer {
+            margin-top: 24px;
+        }
+        .box {
+            min-height: 80px;
+            padding: 16px;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.6;
+            background: #f7f8fa;
+            border: 1px solid #e5e6eb;
+            border-radius: 8px;
+        }
+        .box.error {
+            color: #f53f3f;
+            background: #fff1f0;
+            border-color: #ffccc7;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>知识问答 · 骨架验收</h1>
+    <p class="hint">输入问题，调用 <code>POST /api/chat</code>，展示模型返回的完整回答。</p>
+
+    <label for="question">问题</label>
+    <textarea id="question" placeholder="例如：LangChain4j 是什么？"></textarea>
+    <button id="submit" type="button">发送</button>
+
+    <section class="answer">
+        <label>回答</label>
+        <div id="result" class="box">尚未发送问题。</div>
+    </section>
+</main>
+
+<script>
+    const questionEl = document.getElementById('question');
+    const submitEl = document.getElementById('submit');
+    const resultEl = document.getElementById('result');
+
+    async function ask() {
+        const question = questionEl.value.trim();
+        if (!question) {
+            show('问题不能为空。', true);
+            return;
+        }
+
+        submitEl.disabled = true;
+        show('模型正在回答…', false);
+
+        try {
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question })
+            });
+            const body = await response.json();
+            if (!response.ok) {
+                show(body.error || `请求失败（HTTP ${response.status}）`, true);
+                return;
+            }
+            show(body.answer || '（模型返回了空回答）', false);
+        } catch (e) {
+            show(`网络或解析错误：${e.message}`, true);
+        } finally {
+            submitEl.disabled = false;
+        }
+    }
+
+    function show(text, isError) {
+        resultEl.textContent = text;
+        resultEl.classList.toggle('error', isError);
+    }
+
+    submitEl.addEventListener('click', ask);
+    questionEl.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            ask();
+        }
+    });
+</script>
+</body>
+</html>
