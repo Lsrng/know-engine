@@ -1,5 +1,7 @@
 package cn.gzhu.know.document;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -28,6 +30,16 @@ public class MyBatisPlusDocumentRepository implements DocumentRepository {
 	@Override
 	public void save(Document document) {
 		documentMapper.insert(document);
+	}
+
+	@Override
+	public Optional<Document> findById(long id) {
+		return Optional.ofNullable(documentMapper.selectById(id));
+	}
+
+	@Override
+	public void update(Document document) {
+		documentMapper.updateById(document);
 	}
 
 	@Override

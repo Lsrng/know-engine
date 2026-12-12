@@ -1,14 +1,17 @@
 package cn.gzhu.know.document;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import cn.gzhu.know.conversion.ConversionTaskDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -229,6 +232,11 @@ class DocumentControllerTest {
 		FakeDocumentRepository documentRepository() {
 			return new FakeDocumentRepository();
 		}
+
+		@Bean
+		ConversionTaskDispatcher conversionTaskDispatcher() {
+			return documentId -> { };
+		}
 	}
 
 	static class FakeObjectStorage implements ObjectStorage {
@@ -251,6 +259,11 @@ class DocumentControllerTest {
 			} catch (IOException ex) {
 				throw new ObjectStorageException("cannot read upload", ex);
 			}
+		}
+
+		@Override
+		public InputStream get(String bucket, String key) {
+			return new ByteArrayInputStream(objects.get(key));
 		}
 
 		@Override
@@ -296,6 +309,16 @@ class DocumentControllerTest {
 				failAfterSave = false;
 				throw new IllegalStateException("commit failed");
 			}
+		}
+
+		@Override
+		public Optional<Document> findById(long id) {
+			return Optional.ofNullable(documents.get(id));
+		}
+
+		@Override
+		public void update(Document document) {
+			documents.put(document.getId(), document);
 		}
 
 		@Override

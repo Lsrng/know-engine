@@ -23,6 +23,17 @@ minio:
   secret-key: ${MINIO_SECRET_KEY}
   bucket-init-enabled: true
 
+conversion:
+  engine: ${CONVERSION_ENGINE:mineru}
+
+mineru:
+  api-token: ${MINERU_API_TOKEN:}
+  base-url: ${MINERU_BASE_URL:https://mineru.net}
+  model-version: ${MINERU_MODEL_VERSION:pipeline}
+  # 单次 HTTP 请求超时与整批轮询截止时间；大文档（>200 页会分批）需要留足余量
+  request-timeout-seconds: ${MINERU_REQUEST_TIMEOUT_SECONDS:2400}
+  poll-interval-seconds: ${MINERU_POLL_INTERVAL_SECONDS:5}
+
 langchain4j:
   open-ai:
     chat-model:

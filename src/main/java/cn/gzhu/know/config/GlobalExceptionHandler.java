@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(RuntimeException.class)
 	@ResponseStatus(HttpStatus.BAD_GATEWAY)
 	public Map<String, String> handleModelFailure(RuntimeException ex) {
-		log.warn("模型调用失败: {}", ex.getClass().getSimpleName());
+		log.error("模型调用失败: {}", ex.getClass().getSimpleName());
 		return error("模型调用失败，请稍后重试");
 	}
 

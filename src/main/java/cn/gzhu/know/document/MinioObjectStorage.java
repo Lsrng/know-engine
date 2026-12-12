@@ -3,6 +3,7 @@ package cn.gzhu.know.document;
 import java.io.InputStream;
 
 import io.minio.BucketExistsArgs;
+import io.minio.GetObjectArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
@@ -37,7 +38,7 @@ public class MinioObjectStorage implements ObjectStorage {
 			}
 		}
 		catch (Exception ex) {
-			log.warn("MinIO bucket 检查失败: {}", ex.getClass().getSimpleName());
+			log.error("MinIO bucket 检查失败: {}", ex.getClass().getSimpleName());
 			throw new ObjectStorageException("bucket 初始化失败", ex);
 		}
 	}
@@ -55,6 +56,17 @@ public class MinioObjectStorage implements ObjectStorage {
 		catch (Exception ex) {
 			log.warn("MinIO 对象写入失败: {}", ex.getClass().getSimpleName());
 			throw new ObjectStorageException("对象写入失败", ex);
+		}
+	}
+
+	@Override
+	public InputStream get(String bucket, String key) {
+		try {
+			return client.getObject(GetObjectArgs.builder().bucket(bucket).object(key).build());
+		}
+		catch (Exception ex) {
+			log.warn("MinIO 对象读取失败: {}", ex.getClass().getSimpleName());
+			throw new ObjectStorageException("对象读取失败", ex);
 		}
 	}
 

@@ -1,0 +1,251 @@
+package cn.gzhu.know.document;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+import cn.gzhu.know.conversion.AsyncConversionTaskDispatcher;
+import cn.gzhu.know.conversion.ConversionRequest;
+import cn.gzhu.know.conversion.ConversionService;
+import cn.gzhu.know.conversion.DocumentConverter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(DocumentController.class)
+@Import({DocumentUploadService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
+		ConversionFlowTest.Boundaries.class})
+class ConversionFlowTest {
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Autowired
+	private FakeObjectStorage storage;
+
+	@Autowired
+	private FakeDocumentRepository repository;
+
+	@Autowired
+	private FakeDocumentConverter converter;
+
+	@BeforeEach
+	void resetBoundaries() {
+		storage.reset();
+		repository.reset();
+		converter.reset();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"md", "txt"})
+	void plainTextUploadIsConvertedInPlaceWithoutNewObject(String extension) throws Exception {
+		byte[] content = "# 笔记\n正文".getBytes(StandardCharsets.UTF_8);
+		String contentType = "md".equals(extension) ? "text/markdown" : "text/plain; charset=UTF-8";
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "notes." + extension, contentType, content)))
+			.andExpect(status().isOk());
+
+		String originalKey = "documents/1/notes." + extension;
+		assertArrayEquals(content, storage.objects.get(originalKey));
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertEquals(originalKey, document.getConvertedObjectKey());
+		assertEquals(0, storage.objects.keySet().stream().filter(key -> key.startsWith("converted/")).count());
+	}
+
+	@Test
+	void spreadsheetUploadIsSkippedAndStaysUploaded() throws Exception {
+		byte[] content = "spreadsheet".getBytes(StandardCharsets.UTF_8);
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "sheet.xlsx",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", content)))
+			.andExpect(status().isOk());
+
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.UPLOADED.name(), document.getStatus());
+		assertNull(document.getConvertedObjectKey());
+		assertEquals(0, storage.objects.keySet().stream().filter(key -> key.startsWith("converted/")).count());
+	}
+
+	@ParameterizedTest
+	@MethodSource("binaryFormats")
+	void binaryUploadGetsMarkdownObjectAndMetadata(String extension, String contentType) throws Exception {
+		byte[] content = ("original-" + extension).getBytes(StandardCharsets.UTF_8);
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "manual." + extension, contentType, content)))
+			.andExpect(status().isOk());
+
+		String convertedKey = "converted/1/manual." + extension + ".md";
+		assertArrayEquals(content, storage.objects.get("documents/1/manual." + extension));
+		assertArrayEquals("# 转换结果\n".getBytes(StandardCharsets.UTF_8), storage.objects.get(convertedKey));
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertEquals(convertedKey, document.getConvertedObjectKey());
+	}
+
+	@Test
+	void failedConversionKeepsDocumentUploaded() throws Exception {
+		converter.failure = new IllegalStateException("engine unavailable");
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "report.pdf", "application/pdf", PDF)))
+			.andExpect(status().isOk());
+
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.UPLOADED.name(), document.getStatus());
+		assertNull(document.getConvertedObjectKey());
+		assertEquals(0, storage.objects.keySet().stream().filter(key -> key.startsWith("converted/")).count());
+	}
+
+	private static final byte[] PDF = "%PDF-1.7\nknowledge\n%%EOF".getBytes(StandardCharsets.UTF_8);
+
+	private static Stream<Arguments> binaryFormats() {
+		return Stream.of(
+				Arguments.of("pdf", "application/pdf"),
+				Arguments.of("doc", "application/msword"),
+				Arguments.of("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+	}
+
+	@TestConfiguration
+	static class Boundaries {
+
+		@Bean
+		TaskExecutor taskExecutor() {
+			return Runnable::run;
+		}
+
+		@Bean
+		FakeObjectStorage objectStorage() {
+			return new FakeObjectStorage();
+		}
+
+		@Bean
+		FakeDocumentRepository documentRepository() {
+			return new FakeDocumentRepository();
+		}
+
+		@Bean
+		FakeDocumentConverter documentConverter() {
+			return new FakeDocumentConverter();
+		}
+	}
+
+	static class FakeObjectStorage implements ObjectStorage {
+
+		final Map<String, byte[]> objects = new LinkedHashMap<>();
+
+		@Override
+		public void ensureBucket(String bucket) {
+		}
+
+		@Override
+		public void put(String bucket, String key, InputStream content, long size, String contentType) {
+			try (InputStream input = content) {
+				objects.put(key, input.readAllBytes());
+			}
+			catch (IOException ex) {
+				throw new ObjectStorageException("cannot read content", ex);
+			}
+		}
+
+		@Override
+		public InputStream get(String bucket, String key) {
+			byte[] content = objects.get(key);
+			if (content == null) {
+				throw new ObjectStorageException("missing object", new IllegalStateException());
+			}
+			return new ByteArrayInputStream(content);
+		}
+
+		@Override
+		public void delete(String bucket, String key) {
+			objects.remove(key);
+		}
+
+		void reset() {
+			objects.clear();
+		}
+	}
+
+	static class FakeDocumentRepository implements DocumentRepository {
+
+		final Map<Long, Document> documents = new LinkedHashMap<>();
+		long nextId = 1;
+
+		@Override
+		public long nextId() {
+			return nextId++;
+		}
+
+		@Override
+		public void releaseId(long id) {
+		}
+
+		@Override
+		public void save(Document document) {
+			documents.put(document.getId(), document);
+		}
+
+		@Override
+		public Optional<Document> findById(long id) {
+			return Optional.ofNullable(documents.get(id));
+		}
+
+		@Override
+		public void update(Document document) {
+			documents.put(document.getId(), document);
+		}
+
+		@Override
+		public void deleteById(long id) {
+			documents.remove(id);
+		}
+
+		void reset() {
+			documents.clear();
+			nextId = 1;
+		}
+	}
+
+	static class FakeDocumentConverter implements DocumentConverter {
+
+		RuntimeException failure;
+
+		@Override
+		public byte[] convert(ConversionRequest request) {
+			if (failure != null) {
+				throw failure;
+			}
+			return "# 转换结果\n".getBytes(StandardCharsets.UTF_8);
+		}
+
+		void reset() {
+			failure = null;
+		}
+	}
+}

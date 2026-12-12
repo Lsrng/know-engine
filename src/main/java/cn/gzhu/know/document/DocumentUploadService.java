@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
 
+import cn.gzhu.know.conversion.ConversionTaskDispatcher;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,12 +30,14 @@ public class DocumentUploadService {
 
 	private final ObjectStorage storage;
 	private final DocumentRepository repository;
+	private final ConversionTaskDispatcher conversionTaskDispatcher;
 	private final String bucket;
 
 	public DocumentUploadService(ObjectStorage storage, DocumentRepository repository,
-			@Value("${minio.bucket}") String bucket) {
+			ConversionTaskDispatcher conversionTaskDispatcher, @Value("${minio.bucket}") String bucket) {
 		this.storage = storage;
 		this.repository = repository;
+		this.conversionTaskDispatcher = conversionTaskDispatcher;
 		this.bucket = bucket;
 	}
 
@@ -56,7 +59,7 @@ public class DocumentUploadService {
 			id = repository.nextId();
 		}
 		catch (RuntimeException ex) {
-			log.warn("文档 ID 分配失败: {}", ex.getClass().getSimpleName());
+			log.error("文档 ID 分配失败: {}", ex.getClass().getSimpleName());
 			throw storageFailure();
 		}
 
@@ -100,16 +103,18 @@ public class DocumentUploadService {
 				repository.deleteById(id);
 			}
 			catch (RuntimeException cleanupEx) {
-				log.warn("补偿删除文档记录失败: {}", cleanupEx.getClass().getSimpleName());
+				log.error("补偿删除文档记录失败: {}", cleanupEx.getClass().getSimpleName());
 			}
 			try {
 				storage.delete(bucket, objectKey);
 			}
 			catch (RuntimeException cleanupEx) {
-				log.warn("补偿删除对象失败: {}", cleanupEx.getClass().getSimpleName());
+				log.error("补偿删除对象失败: {}", cleanupEx.getClass().getSimpleName());
 			}
 			throw storageFailure();
 		}
+
+		conversionTaskDispatcher.dispatch(id);
 
 		return new DocumentUploadResponse(id, DocumentStatus.UPLOADED.name());
 	}
@@ -175,7 +180,7 @@ public class DocumentUploadService {
 			repository.releaseId(id);
 		}
 		catch (RuntimeException cleanupEx) {
-			log.warn("补偿回收文档 ID 失败: {}", cleanupEx.getClass().getSimpleName());
+			log.error("补偿回收文档 ID 失败: {}", cleanupEx.getClass().getSimpleName());
 		}
 	}
 
