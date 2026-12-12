@@ -1,6 +1,6 @@
 # know-engine
 
-基于 Spring Boot + LangChain4j 的企业知识管理与智能问答项目。当前为调用骨架：通过百炼 OpenAI 兼容端点调用大模型，提供同步问答 API 与静态验收页面；RAG 检索能力将在此基础上逐步补充。
+基于 Spring Boot + LangChain4j 的企业知识管理与智能问答项目。当前提供同步问答 API，以及把企业资料原件纳入系统的单文件上传链路；转换、分块与向量化将在后续切片补充。
 
 ## 技术栈
 
@@ -19,26 +19,37 @@ know-engine/
 ├── pom.xml
 ├── .gitignore
 ├── docs/adr/                          # 架构决策记录
-├── .scratch/chat-skeleton/spec.md     # 调用骨架的 spec
+├── sql/schema.sql                     # 手动执行的建库建表 DDL
+├── .scratch/document-upload/          # 文档上传 spec 与工单
 └── src/
     ├── main/
     │   ├── java/cn/gzhu/know/
     │   │   ├── KnowApplication.java
     │   │   ├── chat/                   # ChatAssistant / Controller / DTO
-    │   │   └── config/                 # 全局异常处理
+    │   │   ├── config/                 # 全局异常处理
+    │   │   └── document/               # 上传接口、服务、MinIO 与元数据适配
     │   └── resources/
     │       ├── application.yaml        # 本地配置，不提交
     │       ├── application.example.yaml
-    │       └── static/index.html       # 验收页面
+    │       └── static/index.html       # 问答与上传验收页面
     └── test/
         └── java/cn/gzhu/know/
             ├── KnowApplicationTests.java
-            └── chat/ChatControllerTest.java
+            ├── chat/ChatControllerTest.java
+            └── document/DocumentControllerTest.java
 ```
 
 ## 本地运行
 
-环境要求：JDK 17、Maven 3.x，并设置环境变量 `DASHSCOPE_API_KEY`（百炼 API Key）。
+环境要求：JDK 17、Maven 3.x、MySQL 8、MinIO，并设置 `DASHSCOPE_API_KEY`、`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USER`、`MYSQL_PASSWORD`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`；`MINIO_ENDPOINT` 与 `MINIO_BUCKET` 可选。
+
+先手动执行建表脚本（应用不会自动建表）：
+
+```bash
+mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p < sql/schema.sql
+```
+
+然后启动应用：
 
 ```bash
 mvn spring-boot:run
@@ -51,6 +62,14 @@ curl -X POST http://localhost:8080/api/chat \
   -H 'Content-Type: application/json' \
   -d '{"question":"LangChain4j 是什么？"}'
 ```
+
+上传文档（字段名固定为 `file`，单文件不超过 50MB）：
+
+```bash
+curl -F 'file=@/path/to/report.pdf;type=application/pdf' http://localhost:8080/api/documents
+```
+
+成功响应形如 `{"documentId":1,"status":"UPLOADED"}`。
 
 打包后运行：
 
@@ -75,7 +94,7 @@ langchain4j:
       timeout: 60s
 ```
 
-后续接入数据库账号等敏感配置时，同样只放在本地文件（或使用环境变量），不要写入仓库。
+数据库与 MinIO 的账号密码通过环境变量注入（`src/main/resources/application.example.yaml` 是占位模板），不要写入仓库。MinIO bucket 由应用启动时检查并幂等创建。
 
 ## 版本管理约定
 

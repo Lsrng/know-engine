@@ -10,6 +10,7 @@ src/main/resources/application-*.yml
 # 环境变量 / 密钥 / 证书
 .env
 .env.*
+!docker/.env.example
 *.key
 *.pem
 *.p12

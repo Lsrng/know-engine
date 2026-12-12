@@ -31,6 +31,10 @@
             margin: 0 0 8px;
             font-size: 22px;
         }
+        h2 {
+            margin: 0 0 8px;
+            font-size: 18px;
+        }
         .hint {
             margin: 0 0 24px;
             font-size: 13px;
@@ -76,6 +80,16 @@
         .answer {
             margin-top: 24px;
         }
+        .upload {
+            margin-top: 32px;
+            padding-top: 24px;
+            border-top: 1px solid #e5e6eb;
+        }
+        input[type="file"] {
+            display: block;
+            margin: 12px 0;
+            font: inherit;
+        }
         .box {
             min-height: 80px;
             padding: 16px;
@@ -106,12 +120,23 @@
         <label>回答</label>
         <div id="result" class="box">尚未发送问题。</div>
     </section>
+
+    <section class="upload">
+        <h2>文档上传</h2>
+        <p class="hint">选择 PDF、Word、Excel、TXT 或 Markdown 文件，调用 <code>POST /api/documents</code>。</p>
+        <input id="document-file" type="file" accept=".pdf,.doc,.docx,.txt,.md,.xls,.xlsx">
+        <button id="upload" type="button">上传文档</button>
+        <div id="upload-result" class="box" style="margin-top: 16px;">尚未上传文档。</div>
+    </section>
 </main>
 
 <script>
     const questionEl = document.getElementById('question');
     const submitEl = document.getElementById('submit');
     const resultEl = document.getElementById('result');
+    const fileEl = document.getElementById('document-file');
+    const uploadEl = document.getElementById('upload');
+    const uploadResultEl = document.getElementById('upload-result');
 
     async function ask() {
         const question = questionEl.value.trim();
@@ -142,12 +167,48 @@
         }
     }
 
+    function showIn(el, text, isError) {
+        el.textContent = text;
+        el.classList.toggle('error', isError);
+    }
+
     function show(text, isError) {
-        resultEl.textContent = text;
-        resultEl.classList.toggle('error', isError);
+        showIn(resultEl, text, isError);
+    }
+
+    function showUpload(text, isError) {
+        showIn(uploadResultEl, text, isError);
+    }
+
+    async function uploadDocument() {
+        const file = fileEl.files[0];
+        if (!file) {
+            showUpload('请选择文件。', true);
+            return;
+        }
+
+        const form = new FormData();
+        form.append('file', file);
+        uploadEl.disabled = true;
+        showUpload('正在上传…', false);
+
+        try {
+            const response = await fetch('/api/documents', { method: 'POST', body: form });
+            const body = await response.json();
+            if (!response.ok) {
+                showUpload(body.error || `上传失败（HTTP ${response.status}）`, true);
+                return;
+            }
+            showUpload(`documentId: ${body.documentId}\n状态: ${body.status}`, false);
+        } catch (e) {
+            showUpload(`网络或解析错误：${e.message}`, true);
+        } finally {
+            uploadEl.disabled = false;
+        }
     }
 
     submitEl.addEventListener('click', ask);
+    uploadEl.addEventListener('click', uploadDocument);
     questionEl.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             ask();

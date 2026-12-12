@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: "jdbc:h2:mem:know;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+
+minio:
+  endpoint: http://localhost:9000
+  bucket: test-documents
+  access-key: test-access-key
+  secret-key: test-secret-key
+  bucket-init-enabled: false
+
+langchain4j:
+  open-ai:
+    chat-model:
+      api-key: test-key
+      model-name: test-model
+      base-url: http://localhost:1/v1
+      timeout: 1s

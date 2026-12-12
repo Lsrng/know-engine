@@ -4,16 +4,21 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import cn.gzhu.know.chat.ChatController;
+import cn.gzhu.know.document.DocumentController;
+import cn.gzhu.know.document.DocumentUploadException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
-@RestControllerAdvice(assignableTypes = ChatController.class)
+@RestControllerAdvice(assignableTypes = {ChatController.class, DocumentController.class})
 public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
@@ -39,6 +44,22 @@ public class GlobalExceptionHandler {
 	public Map<String, String> handleModelFailure(RuntimeException ex) {
 		log.warn("模型调用失败: {}", ex.getClass().getSimpleName());
 		return error("模型调用失败，请稍后重试");
+	}
+
+	@ExceptionHandler(DocumentUploadException.class)
+	public ResponseEntity<Map<String, String>> handleDocumentUpload(DocumentUploadException ex) {
+		HttpStatus status = switch (ex.getReason()) {
+			case MISSING_FILE, INVALID_FORMAT -> HttpStatus.BAD_REQUEST;
+			case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+			case STORAGE_FAILURE -> HttpStatus.BAD_GATEWAY;
+		};
+		return ResponseEntity.status(status).body(error(ex.getMessage()));
+	}
+
+	@ExceptionHandler({MissingServletRequestPartException.class, MissingServletRequestParameterException.class})
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public Map<String, String> handleMissingFile(Exception ex) {
+		return error("请选择文件");
 	}
 
 	private Map<String, String> error(String message) {
