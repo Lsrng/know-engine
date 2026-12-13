@@ -12,6 +12,20 @@ minio:
   secret-key: test-secret-key
   bucket-init-enabled: false
 
+jina:
+  api-key: ""
+  base-url: http://localhost:1
+  model: jina-embeddings-v5-omni-small
+  dimensions: 1024
+  batch-size: 10
+  embedding-version: v1
+
+elasticsearch:
+  url: http://localhost:1
+  username: elastic
+  password: test
+  index: know_chunks
+
 langchain4j:
   open-ai:
     chat-model:

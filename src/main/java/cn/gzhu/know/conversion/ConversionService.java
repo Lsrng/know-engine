@@ -18,6 +18,7 @@ import cn.gzhu.know.document.ObjectStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -31,13 +32,15 @@ public class ConversionService {
 	private final ObjectStorage storage;
 	private final DocumentRepository repository;
 	private final DocumentConverter converter;
+	private final ApplicationEventPublisher events;
 	private final String bucket;
 
 	public ConversionService(ObjectStorage storage, DocumentRepository repository, DocumentConverter converter,
-			@Value("${minio.bucket}") String bucket) {
+			ApplicationEventPublisher events, @Value("${minio.bucket}") String bucket) {
 		this.storage = storage;
 		this.repository = repository;
 		this.converter = converter;
+		this.events = events;
 		this.bucket = bucket;
 	}
 
@@ -142,6 +145,7 @@ public class ConversionService {
 		document.setStatus(DocumentStatus.CONVERTED.name());
 		document.setUpdatedAt(LocalDateTime.now());
 		repository.update(document);
+		events.publishEvent(new DocumentConvertedEvent(document.getId()));
 	}
 
 	private String filenameOf(String objectKey) {

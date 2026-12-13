@@ -26,6 +26,20 @@ minio:
 conversion:
   engine: ${CONVERSION_ENGINE:mineru}
 
+jina:
+  api-key: ${JINA_API_KEY:}
+  base-url: ${JINA_BASE_URL:https://api.jina.ai}
+  model: ${JINA_MODEL:jina-embeddings-v5-omni-small}
+  dimensions: 1024
+  batch-size: 10
+  embedding-version: v1
+
+elasticsearch:
+  url: ${ELASTICSEARCH_URL:http://localhost:9200}
+  username: ${ELASTICSEARCH_USERNAME:elastic}
+  password: ${ELASTICSEARCH_PASSWORD}
+  index: ${ELASTICSEARCH_INDEX:know_chunks}
+
 mineru:
   api-token: ${MINERU_API_TOKEN:}
   base-url: ${MINERU_BASE_URL:https://mineru.net}

@@ -72,7 +72,7 @@ class MineruImageFidelityTest {
 			FakeObjectStorage storage = new FakeObjectStorage();
 			storage.objects.put("documents/1/manual.pdf", "%PDF-1.7\n/Type /Page\n%%EOF".getBytes(StandardCharsets.UTF_8));
 			FakeDocumentRepository repository = new FakeDocumentRepository(document());
-			new ConversionService(storage, repository, converter, "bucket").convert(1L);
+			new ConversionService(storage, repository, converter, event -> { }, "bucket").convert(1L);
 
 			Document converted = repository.documents.get(1L);
 			assertNotNull(converted.getConvertedObjectKey(), "转换没有回填 converted_object_key");

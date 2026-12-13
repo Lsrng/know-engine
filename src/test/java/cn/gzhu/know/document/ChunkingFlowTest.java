@@ -1,0 +1,307 @@
+package cn.gzhu.know.document;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import cn.gzhu.know.chunk.AsyncChunkingTaskDispatcher;
+import cn.gzhu.know.chunk.ChunkDraft;
+import cn.gzhu.know.chunk.ChunkLevel;
+import cn.gzhu.know.chunk.ChunkStore;
+import cn.gzhu.know.chunk.ChunkingService;
+import cn.gzhu.know.chunk.ChunkingTrigger;
+import cn.gzhu.know.chunk.DocumentChunk;
+import cn.gzhu.know.chunk.MarkdownChunkSplitter;
+import cn.gzhu.know.conversion.AsyncConversionTaskDispatcher;
+import cn.gzhu.know.conversion.ConversionRequest;
+import cn.gzhu.know.conversion.ConversionResult;
+import cn.gzhu.know.conversion.ConversionService;
+import cn.gzhu.know.conversion.DocumentConverter;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.task.TaskExecutor;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(DocumentController.class)
+@Import({DocumentUploadService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
+		ChunkingTrigger.class, AsyncChunkingTaskDispatcher.class, ChunkingService.class, MarkdownChunkSplitter.class,
+		ChunkingFlowTest.Boundaries.class})
+class ChunkingFlowTest {
+
+	@Autowired
+	private MockMvc mvc;
+
+	@Autowired
+	private FakeObjectStorage storage;
+
+	@Autowired
+	private FakeDocumentRepository repository;
+
+	@Autowired
+	private FakeDocumentConverter converter;
+
+	@Autowired
+	private FakeChunkStore chunkStore;
+
+	@Autowired
+	private ChunkingService chunkingService;
+
+	@BeforeEach
+	void resetBoundaries() {
+		storage.reset();
+		repository.reset();
+		converter.reset();
+		chunkStore.reset();
+	}
+
+	@Test
+	void convertedPlainTextDocumentIsChunkedAutomatically() throws Exception {
+		uploadMarkdown("# 笔记\n正文第一句。\n\n## 小节\n第二句。");
+
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.CHUNKED.name(), document.getStatus());
+		List<ChunkDraft> drafts = chunkStore.chunks.get(1L);
+		assertEquals(2, drafts.size());
+		assertEquals(ChunkLevel.LEAF, drafts.get(0).level());
+		assertEquals("笔记", drafts.get(0).sectionPath());
+		assertEquals("正文第一句。", drafts.get(0).content());
+		assertEquals("笔记 > 小节", drafts.get(1).sectionPath());
+		assertNull(drafts.get(1).parentIndex());
+	}
+
+	@Test
+	void spreadsheetStaysUploadedAndUnchunked() throws Exception {
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "sheet.xlsx",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+			.andExpect(status().isOk());
+
+		assertEquals(DocumentStatus.UPLOADED.name(), repository.documents.get(1L).getStatus());
+		assertTrue(chunkStore.chunks.isEmpty());
+	}
+
+	@Test
+	void failedConversionDoesNotChunk() throws Exception {
+		converter.failure = new IllegalStateException("engine unavailable");
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "manual.pdf", "application/pdf",
+						"%PDF-1.7\nknowledge\n%%EOF".getBytes(StandardCharsets.UTF_8))))
+			.andExpect(status().isOk());
+
+		assertEquals(DocumentStatus.UPLOADED.name(), repository.documents.get(1L).getStatus());
+		assertTrue(chunkStore.chunks.isEmpty());
+	}
+
+	@Test
+	void failedChunkingKeepsDocumentConverted() throws Exception {
+		chunkStore.failure = new IllegalStateException("database unavailable");
+
+		uploadMarkdown("# 笔记\n正文。");
+
+		assertEquals(DocumentStatus.CONVERTED.name(), repository.documents.get(1L).getStatus());
+		assertTrue(chunkStore.chunks.isEmpty());
+	}
+
+	@Test
+	void rechunkingReplacesPreviousChunks() {
+		uploadMarkdown("# 笔记\n正文第一句。\n\n## 小节\n第二句。");
+		assertEquals(2, chunkStore.chunks.get(1L).size());
+
+		storage.objects.put("documents/1/notes.md", "# 新章\n只有一段。".getBytes(StandardCharsets.UTF_8));
+		repository.documents.get(1L).setStatus(DocumentStatus.CONVERTED.name());
+
+		chunkingService.chunk(1L);
+
+		List<ChunkDraft> replaced = chunkStore.chunks.get(1L);
+		assertEquals(1, replaced.size());
+		assertEquals("新章", replaced.get(0).sectionPath());
+	}
+
+	private void uploadMarkdown(String markdown) {
+		try {
+			mvc.perform(multipart("/api/documents")
+					.file(new MockMultipartFile("file", "notes.md", "text/markdown",
+							markdown.getBytes(StandardCharsets.UTF_8))))
+				.andExpect(status().isOk());
+		}
+		catch (Exception ex) {
+			throw new IllegalStateException(ex);
+		}
+	}
+
+	@TestConfiguration
+	static class Boundaries {
+
+		@Bean
+		TaskExecutor taskExecutor() {
+			return Runnable::run;
+		}
+
+		@Bean
+		FakeObjectStorage objectStorage() {
+			return new FakeObjectStorage();
+		}
+
+		@Bean
+		FakeDocumentRepository documentRepository() {
+			return new FakeDocumentRepository();
+		}
+
+		@Bean
+		FakeDocumentConverter documentConverter() {
+			return new FakeDocumentConverter();
+		}
+
+		@Bean
+		FakeChunkStore chunkStore(FakeDocumentRepository documentRepository) {
+			return new FakeChunkStore(documentRepository);
+		}
+	}
+
+	static class FakeObjectStorage implements ObjectStorage {
+
+		final Map<String, byte[]> objects = new LinkedHashMap<>();
+
+		@Override
+		public void ensureBucket(String bucket) {
+		}
+
+		@Override
+		public void put(String bucket, String key, InputStream content, long size, String contentType) {
+			try (InputStream input = content) {
+				objects.put(key, input.readAllBytes());
+			}
+			catch (IOException ex) {
+				throw new ObjectStorageException("cannot read content", ex);
+			}
+		}
+
+		@Override
+		public InputStream get(String bucket, String key) {
+			byte[] content = objects.get(key);
+			if (content == null) {
+				throw new ObjectStorageException("missing object", new IllegalStateException());
+			}
+			return new ByteArrayInputStream(content);
+		}
+
+		@Override
+		public void delete(String bucket, String key) {
+			objects.remove(key);
+		}
+
+		void reset() {
+			objects.clear();
+		}
+	}
+
+	static class FakeDocumentRepository implements DocumentRepository {
+
+		final Map<Long, Document> documents = new LinkedHashMap<>();
+		long nextId = 1;
+
+		@Override
+		public long nextId() {
+			return nextId++;
+		}
+
+		@Override
+		public void releaseId(long id) {
+		}
+
+		@Override
+		public void save(Document document) {
+			documents.put(document.getId(), document);
+		}
+
+		@Override
+		public Optional<Document> findById(long id) {
+			return Optional.ofNullable(documents.get(id));
+		}
+
+		@Override
+		public void update(Document document) {
+			documents.put(document.getId(), document);
+		}
+
+		@Override
+		public void deleteById(long id) {
+			documents.remove(id);
+		}
+
+		void reset() {
+			documents.clear();
+			nextId = 1;
+		}
+	}
+
+	static class FakeDocumentConverter implements DocumentConverter {
+
+		RuntimeException failure;
+
+		@Override
+		public ConversionResult convert(ConversionRequest request) {
+			if (failure != null) {
+				throw failure;
+			}
+			return new ConversionResult("# 转换结果\n".getBytes(StandardCharsets.UTF_8), List.of());
+		}
+
+		void reset() {
+			failure = null;
+		}
+	}
+
+	static class FakeChunkStore implements ChunkStore {
+
+		final Map<Long, List<ChunkDraft>> chunks = new LinkedHashMap<>();
+		final FakeDocumentRepository documents;
+		RuntimeException failure;
+
+		FakeChunkStore(FakeDocumentRepository documents) {
+			this.documents = documents;
+		}
+
+		@Override
+		public void replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+			if (failure != null) {
+				throw failure;
+			}
+			chunks.put(documentId, drafts);
+			Document document = documents.documents.get(documentId);
+			document.setStatus(DocumentStatus.CHUNKED.name());
+			document.setUpdatedAt(LocalDateTime.now());
+			documents.update(document);
+		}
+
+		@Override
+		public List<DocumentChunk> findLeaves(long documentId) {
+			return List.of();
+		}
+
+		void reset() {
+			chunks.clear();
+			failure = null;
+		}
+	}
+}
