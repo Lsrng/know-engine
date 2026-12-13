@@ -5,12 +5,15 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
 import cn.gzhu.know.conversion.AsyncConversionTaskDispatcher;
+import cn.gzhu.know.conversion.ConversionAsset;
 import cn.gzhu.know.conversion.ConversionRequest;
+import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,6 +109,21 @@ class ConversionFlowTest {
 		Document document = repository.documents.get(1L);
 		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
 		assertEquals(convertedKey, document.getConvertedObjectKey());
+	}
+
+	@Test
+	void convertedAssetsAreStoredBesideMarkdown() throws Exception {
+		byte[] image = "png-bytes".getBytes(StandardCharsets.UTF_8);
+		converter.assets = List.of(new ConversionAsset("images/figure.png", image));
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "manual.pdf", "application/pdf", PDF)))
+			.andExpect(status().isOk());
+
+		assertArrayEquals(image, storage.objects.get("converted/1/images/figure.png"));
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertEquals("converted/1/manual.pdf.md", document.getConvertedObjectKey());
 	}
 
 	@Test
@@ -236,16 +254,19 @@ class ConversionFlowTest {
 
 		RuntimeException failure;
 
+		List<ConversionAsset> assets = List.of();
+
 		@Override
-		public byte[] convert(ConversionRequest request) {
+		public ConversionResult convert(ConversionRequest request) {
 			if (failure != null) {
 				throw failure;
 			}
-			return "# 转换结果\n".getBytes(StandardCharsets.UTF_8);
+			return new ConversionResult("# 转换结果\n".getBytes(StandardCharsets.UTF_8), assets);
 		}
 
 		void reset() {
 			failure = null;
+			assets = List.of();
 		}
 	}
 }

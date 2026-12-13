@@ -24,6 +24,14 @@ _Avoid_: 导入、文档构建
 将任意受支持格式的**原件**变为可读 Markdown 的阶段，纯文本与 Markdown 视为已转换。
 _Avoid_: 解析
 
+**转换产物**:
+**转换**输出的 Markdown 正文及其相对引用的**图片资产**，两者一起落在对象存储中，以**对象键**定位。
+_Avoid_: 解析结果、转换文件
+
+**图片资产**:
+**转换产物**中被 Markdown 以相对路径引用的图片，按内容命名，存放在 Markdown 同目录下的 `images/` 前缀里。
+_Avoid_: 附图、插图
+
 **文档状态**:
 **文档**在**摄取**过程中所处阶段的显式标记，依次为 INIT、UPLOADED、CONVERTED、CHUNKED、VECTOR_STORED。
 _Avoid_: 处理状态、解析状态

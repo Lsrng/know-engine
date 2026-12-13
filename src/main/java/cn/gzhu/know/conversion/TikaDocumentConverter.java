@@ -2,6 +2,7 @@ package cn.gzhu.know.conversion;
 
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.apache.tika.io.TikaInputStream;
 import org.apache.tika.metadata.Metadata;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
 public class TikaDocumentConverter implements DocumentConverter {
 
 	@Override
-	public byte[] convert(ConversionRequest request) {
+	public ConversionResult convert(ConversionRequest request) {
 		Metadata metadata = new Metadata();
 		metadata.set(TikaCoreProperties.RESOURCE_NAME_KEY, request.originalFilename());
 		StringWriter output = new StringWriter();
@@ -27,6 +28,6 @@ public class TikaDocumentConverter implements DocumentConverter {
 		catch (Exception ex) {
 			throw new IllegalStateException("Tika conversion failed", ex);
 		}
-		return output.toString().getBytes(StandardCharsets.UTF_8);
+		return new ConversionResult(output.toString().getBytes(StandardCharsets.UTF_8), List.of());
 	}
 }

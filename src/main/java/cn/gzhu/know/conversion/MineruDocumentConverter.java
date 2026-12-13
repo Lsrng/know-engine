@@ -23,6 +23,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -30,6 +33,8 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "conversion.engine", havingValue = "mineru", matchIfMissing = true)
 public class MineruDocumentConverter implements DocumentConverter {
+
+	private static final Logger log = LoggerFactory.getLogger(MineruDocumentConverter.class);
 
 	private static final Pattern PDF_PAGE = Pattern.compile("/Type\\s*/Page\\b");
 	private static final int PAGE_LIMIT = 200;
@@ -39,7 +44,10 @@ public class MineruDocumentConverter implements DocumentConverter {
 	private final String modelVersion;
 	private final Duration requestTimeout;
 	private final Duration pollInterval;
-	private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(30)).build();
+	private final HttpClient client = HttpClient.newBuilder()
+		.connectTimeout(Duration.ofSeconds(30))
+		.followRedirects(HttpClient.Redirect.NORMAL)
+		.build();
 	private final ObjectMapper mapper = new ObjectMapper();
 
 	public MineruDocumentConverter(@Value("${mineru.api-token:}") String token,
@@ -54,8 +62,15 @@ public class MineruDocumentConverter implements DocumentConverter {
 		this.pollInterval = Duration.ofSeconds(pollIntervalSeconds);
 	}
 
+	@PostConstruct
+	void checkTokenConfigured() {
+		if (token.isBlank()) {
+			log.error("MinerU token 未配置，pdf/doc/docx 转换将全部失败: TOKEN_MISSING");
+		}
+	}
+
 	@Override
-	public byte[] convert(ConversionRequest request) {
+	public ConversionResult convert(ConversionRequest request) {
 		if (token.isBlank()) {
 			throw new ConversionFailureException(Reason.TOKEN_MISSING, "MinerU token is not configured");
 		}
@@ -73,13 +88,16 @@ public class MineruDocumentConverter implements DocumentConverter {
 
 		Map<String, String> archives = awaitArchives(batchId, ranges.size());
 		StringBuilder markdown = new StringBuilder();
+		List<ConversionAsset> assets = new ArrayList<>();
 		for (int i = 0; i < ranges.size(); i++) {
 			if (markdown.length() > 0) {
 				markdown.append("\n\n");
 			}
-			markdown.append(extractMarkdown(download(archives.get(partId(i)))));
+			ConversionResult part = extract(download(archives.get(partId(i))));
+			markdown.append(new String(part.markdown(), StandardCharsets.UTF_8));
+			assets.addAll(part.assets());
 		}
-		return markdown.toString().getBytes(StandardCharsets.UTF_8);
+		return new ConversionResult(markdown.toString().getBytes(StandardCharsets.UTF_8), assets);
 	}
 
 	private ObjectNode submission(ConversionRequest request, List<String> ranges) {
@@ -135,30 +153,27 @@ public class MineruDocumentConverter implements DocumentConverter {
 		long deadline = System.nanoTime() + requestTimeout.toNanos();
 		while (System.nanoTime() < deadline) {
 			JsonNode result = getJson("/api/v4/extract-results/batch/" + batchId);
-			JsonNode entries = requireData(result).path("extract_result");
-			if (!entries.isArray()) {
-				throw new ConversionFailureException(Reason.REQUEST_FAILED, "unexpected MinerU result response");
-			}
+			JsonNode entries = result.path("data").path("extract_result");
+			// 任务刚建立时 extract_result 可能还不存在，当作"尚未就绪"继续轮询，而不是当作失败。
 			Map<String, String> archives = new LinkedHashMap<>();
-			boolean failed = false;
-			for (JsonNode entry : entries) {
-				String state = entry.path("state").asText();
-				if ("done".equals(state)) {
-					String id = entry.path("data_id").asText();
-					String url = entry.path("full_zip_url").asText();
-					if (!id.isBlank() && !url.isBlank()) {
-						archives.put(id, url);
+			if (entries.isArray()) {
+				for (JsonNode entry : entries) {
+					String state = entry.path("state").asText();
+					if ("done".equals(state)) {
+						String id = entry.path("data_id").asText();
+						String url = entry.path("full_zip_url").asText();
+						if (!id.isBlank() && !url.isBlank()) {
+							archives.put(id, url);
+						}
+					}
+					else if ("failed".equals(state)) {
+						throw new ConversionFailureException(Reason.EXTRACTION_FAILED, "state=failed",
+								"MinerU extraction failed");
 					}
 				}
-				else if ("failed".equals(state)) {
-					failed = true;
+				if (archives.size() == expected) {
+					return archives;
 				}
-			}
-			if (failed) {
-				throw new ConversionFailureException(Reason.EXTRACTION_FAILED, "MinerU extraction failed");
-			}
-			if (archives.size() == expected) {
-				return archives;
 			}
 			try {
 				Thread.sleep(pollInterval.toMillis());
@@ -176,13 +191,43 @@ public class MineruDocumentConverter implements DocumentConverter {
 		return send(request, HttpResponse.BodyHandlers.ofByteArray(), Reason.REQUEST_FAILED).body();
 	}
 
-	private String extractMarkdown(byte[] archive) {
+	/**
+	 * MinerU 的 zip 里除了 full.md 还有全文 JSON、版面 PDF 等条目，只有 Markdown 与它
+	 * 相对引用的 {@code images/} 目录属于转换产物；其余条目解析成本高、下游用不上，直接丢弃。
+	 */
+	private ConversionResult extract(byte[] archive) {
+		String markdownEntry = findMarkdownEntry(archive);
+		String prefix = markdownEntry.substring(0, markdownEntry.lastIndexOf('/') + 1);
+		byte[] markdown = null;
+		List<ConversionAsset> assets = new ArrayList<>();
+		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
+			ZipEntry entry;
+			while ((entry = zip.getNextEntry()) != null) {
+				String name = entry.getName();
+				if (name.equals(markdownEntry)) {
+					markdown = zip.readAllBytes();
+				}
+				else if (!name.endsWith("/") && name.startsWith(prefix + "images/")) {
+					assets.add(new ConversionAsset(name.substring(prefix.length()), zip.readAllBytes()));
+				}
+			}
+		}
+		catch (Exception ex) {
+			throw new ConversionFailureException(Reason.ARCHIVE_INVALID, "cannot read MinerU archive", ex);
+		}
+		if (markdown == null) {
+			throw new ConversionFailureException(Reason.ARCHIVE_INVALID, "MinerU archive has no markdown");
+		}
+		return new ConversionResult(markdown, assets);
+	}
+
+	private String findMarkdownEntry(byte[] archive) {
 		try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
 			ZipEntry entry;
 			while ((entry = zip.getNextEntry()) != null) {
 				String name = entry.getName();
 				if (name.equals("full.md") || name.endsWith("/full.md")) {
-					return new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+					return name;
 				}
 			}
 		}
@@ -219,8 +264,9 @@ public class MineruDocumentConverter implements DocumentConverter {
 
 	private JsonNode readJson(HttpRequest request, Reason failure) {
 		JsonNode response = parse(send(request, HttpResponse.BodyHandlers.ofString(), failure).body());
-		if (response.path("code").asInt(-1) != 0) {
-			throw new ConversionFailureException(failure, "MinerU request rejected");
+		int code = response.path("code").asInt(-1);
+		if (code != 0) {
+			throw new ConversionFailureException(failure, "code=" + code, "MinerU request rejected");
 		}
 		return response;
 	}
@@ -229,7 +275,7 @@ public class MineruDocumentConverter implements DocumentConverter {
 		try {
 			HttpResponse<T> response = client.send(request, handler);
 			if (response.statusCode() < 200 || response.statusCode() >= 300) {
-				throw new ConversionFailureException(failure,
+				throw new ConversionFailureException(failure, "status=" + response.statusCode(),
 						"MinerU request failed with status " + response.statusCode());
 			}
 			return response;
@@ -239,7 +285,7 @@ public class MineruDocumentConverter implements DocumentConverter {
 			throw new ConversionFailureException(failure, "MinerU request interrupted", ex);
 		}
 		catch (java.io.IOException ex) {
-			throw new ConversionFailureException(failure, "MinerU request failed", ex);
+			throw new ConversionFailureException(failure, ex.getClass().getSimpleName(), "MinerU request failed", ex);
 		}
 	}
 

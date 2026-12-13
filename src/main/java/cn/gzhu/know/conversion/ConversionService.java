@@ -4,6 +4,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import cn.gzhu.know.document.Document;
@@ -59,15 +64,66 @@ public class ConversionService {
 			catch (IOException ex) {
 				throw new IllegalStateException("cannot read original", ex);
 			}
-			byte[] markdown = converter.convert(new ConversionRequest(document.getId(), document.getOriginalFilename(),
-					extension, original));
-			String convertedKey = "converted/" + documentId + "/" + filenameOf(document.getObjectKey()) + ".md";
-			storage.put(bucket, convertedKey, new ByteArrayInputStream(markdown), markdown.length, "text/markdown");
-			markConverted(document, convertedKey);
+			ConversionResult result = converter.convert(new ConversionRequest(document.getId(),
+					document.getOriginalFilename(), extension, original));
+			String baseKey = "converted/" + documentId + "/";
+			// 先落附属文件再落 Markdown：Markdown 一旦可见，它引用的图片必须已经在存储里。
+			writeAssets(baseKey, documentId, result.assets());
+			byte[] markdown = result.markdown();
+			String markdownKey = baseKey + filenameOf(document.getObjectKey()) + ".md";
+			storage.put(bucket, markdownKey, new ByteArrayInputStream(markdown), markdown.length, "text/markdown");
+			markConverted(document, markdownKey);
 		}
 		catch (Exception ex) {
-			log.error("文档转换失败: documentId={}, extension={}, reason={}", documentId, extension, reasonOf(ex));
+			log.error("文档转换失败: documentId={}, extension={}, reason={}, detail={}", documentId, extension,
+					reasonOf(ex), detailOf(ex));
 		}
+	}
+
+	private String detailOf(Throwable ex) {
+		Throwable current = ex;
+		while (current != null) {
+			if (current instanceof ConversionFailureException failure) {
+				return failure.getDetail();
+			}
+			current = current.getCause();
+		}
+		return "";
+	}
+
+	private void writeAssets(String baseKey, long documentId, List<ConversionAsset> assets) {
+		Map<String, byte[]> written = new HashMap<>();
+		for (ConversionAsset asset : assets) {
+			byte[] previous = written.put(asset.name(), asset.bytes());
+			if (previous != null && !Arrays.equals(previous, asset.bytes())) {
+				log.warn("转换产物图片同名不同内容，已覆盖: documentId={}, asset={}", documentId, asset.name());
+			}
+			storage.put(bucket, baseKey + asset.name(), new ByteArrayInputStream(asset.bytes()), asset.bytes().length,
+					contentTypeOf(asset.name()));
+		}
+	}
+
+	private String contentTypeOf(String name) {
+		String lower = name.toLowerCase(Locale.ROOT);
+		if (lower.endsWith(".png")) {
+			return "image/png";
+		}
+		if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) {
+			return "image/jpeg";
+		}
+		if (lower.endsWith(".webp")) {
+			return "image/webp";
+		}
+		if (lower.endsWith(".gif")) {
+			return "image/gif";
+		}
+		if (lower.endsWith(".bmp")) {
+			return "image/bmp";
+		}
+		if (lower.endsWith(".svg")) {
+			return "image/svg+xml";
+		}
+		return "application/octet-stream";
 	}
 
 	private String reasonOf(Throwable ex) {

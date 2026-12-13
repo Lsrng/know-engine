@@ -40,6 +40,7 @@ Status: ready-for-agent
   - _修订 ADR-0002「不在上传请求内触发」——见 ADR-0003；该 ADR 的内核（原件长期留存、转换可独立重跑）仍然保留。_
 - **状态推进**：本轮状态仍为五态 `INIT → UPLOADED → CONVERTED → CHUNKED → VECTOR_STORED`，**不加** `CONVERTING`、`FAILED`。转换成功 UPLOADED → CONVERTED；转换失败保持 UPLOADED 并记录日志。
 - **产物对象键**：`converted/{id}/{原文件名}.md`，与原件 `documents/{id}/{文件名}` 平行；重跑覆盖同一键。MD/TXT 不生成新对象，converted_object_key 指向原件对象键，直接置 CONVERTED。
+- **图片资产**：Markdown 正文只写相对引用，引擎返回的图片与正文一起落库到 `converted/{id}/images/{name}`，先写图片再写正文，见 ADR-0006。读取通道（预览接口、预签名 URL）不在本切片。
 - **引擎选型**：一次性对比实验已定案，选 MinerU 在线 API 的精准解析接口（`/api/v4`，`model_version=pipeline`），见 ADR-0004。候选 Apache Tika 4.x 与 MinerU 在线 API 均用官方公开样本跑通，再在用户提供的 342 页产品手册上确认；同一份分别跑两引擎，固定对比维度：标题/列表层级、表格网格与跨页、阅读顺序、公式、扫描件 OCR、耗时、消耗页数。MinerU 保留标题、表格网格、图片锚点与公式，Tika 输出近似平铺文本，故落选；MinerU vlm 模型在公开样本上失败，同样落选。实验代码是一次性 throwaway，放在 `target/bakeoff/`，不进主代码。扫描件 OCR 无样本，未在实验中验证。后续补充 `conversion.engine=tika|mineru` 开关，默认 `mineru`，Tika 仅作本地验证引擎，见 ADR-0005。
 - **MinerU 出网**：允许把文档送到 mineru.net 在线 API；调用 API 不触发"必须标注使用 MinerU"的许可义务（该义务针对自托管后向第三方提供服务）；上线前需向官方书面确认数据留存与不训练条款。
 - **失败与重试**：本轮不做重试。不引入 `FAILED`、不做定时扫描、不做 MQ 死信、不做管理端重试入口。失败保持 UPLOADED + 日志。待基本流程跑完后再考虑加入（见 Deferred Work）。
@@ -50,7 +51,7 @@ Status: ready-for-agent
 
 - 测试只断言外部可观察行为：转换后对象是否存在、元数据字段是否正确、状态是否正确，不测试内部方法调用。
 - 引擎在测试边界替换为 fake，不依赖真实 MinIO、真实 API key 或真实模型。
-- 覆盖：五种格式各自转换成功、MD/TXT 指针复用、上传后自动触发、失败保持 UPLOADED。
+- 覆盖：五种格式各自转换成功、MD/TXT 指针复用、上传后自动触发、失败保持 UPLOADED、Markdown 引用的图片资产可取到。
 - 对比实验本身不是自动化测试，是一次性人工评估，结论落到 ADR。
 
 ## Deferred Work（基本流程跑完后再考虑）
@@ -72,4 +73,4 @@ Status: ready-for-agent
 
 - 术语与状态机见 GLOSSARY.md；上传与转换解耦见 ADR-0002；上传后自动触发的修订由工单 01 交付，引擎选型 ADR 由工单 02 交付。
 - 本轮"完成"定义为：五种格式上传后自动转换、产物在 MinIO、元数据回填、状态 CONVERTED；xls/xlsx 保持 UPLOADED；对比实验结论落 ADR。
-- 工单分解：01 触发修订 ADR、02 引擎对比实验与选型 ADR、03 TXT/MD 直通主链路（阻塞于 01）、04 PDF/DOC/DOCX 接入（阻塞于 02 与 03）、05 可配置的转换引擎开关（默认 MinerU）。01/02 为文档型工单，03/04/05 为代码切片。
+- 工单分解：01 触发修订 ADR、02 引擎对比实验与选型 ADR、03 TXT/MD 直通主链路（阻塞于 01）、04 PDF/DOC/DOCX 接入（阻塞于 02 与 03）、05 可配置的转换引擎开关（默认 MinerU）、06 转换产物带上 Markdown 引用的图片（阻塞于 04 与 05）。01/02 为文档型工单，03/04/05/06 为代码切片。
