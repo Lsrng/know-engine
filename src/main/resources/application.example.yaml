@@ -26,6 +26,20 @@ minio:
 conversion:
   engine: ${CONVERSION_ENGINE:mineru}
 
+# Excel 规整表落库的阈值：单工作表超限直接拒收，不降级走向量路径。
+excel:
+  max-rows: ${EXCEL_MAX_ROWS:50000}
+  max-columns: ${EXCEL_MAX_COLUMNS:40}
+
+# Excel 结构化表的只读查询数据源；物理表建在 know_tabular 库，账号只有该库 SELECT。
+# allowPublicKeyRetrieval=true 是必需的：MySQL 8 默认 caching_sha2_password，非 TLS 连接下驱动拿不到公钥会直接失败。
+tabular:
+  ro:
+    url: jdbc:mysql://${MYSQL_HOST}:${MYSQL_PORT}/know_tabular?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${TABULAR_RO_USER}
+    password: ${TABULAR_RO_PASSWORD}
+    maximum-pool-size: 5
+
 jina:
   api-key: ${JINA_API_KEY:}
   base-url: ${JINA_BASE_URL:https://api.jina.ai}
