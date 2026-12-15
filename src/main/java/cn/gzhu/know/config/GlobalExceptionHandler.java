@@ -6,6 +6,7 @@ import java.util.Map;
 import cn.gzhu.know.chat.ChatController;
 import cn.gzhu.know.document.DocumentController;
 import cn.gzhu.know.document.DocumentUploadException;
+import cn.gzhu.know.tabular.TabularQueryController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
-@RestControllerAdvice(assignableTypes = {ChatController.class, DocumentController.class})
+@RestControllerAdvice(assignableTypes = {ChatController.class, DocumentController.class, TabularQueryController.class})
 public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);

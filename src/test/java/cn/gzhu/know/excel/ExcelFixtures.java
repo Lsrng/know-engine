@@ -17,20 +17,20 @@ import org.apache.fesod.sheet.write.handler.context.SheetWriteHandlerContext;
 /**
  * 测试样本现场生成：不提交二进制夹具，格式（百分比、千分位、日期、公式缓存值）由 Fesod 写入。
  */
-final class ExcelFixtures {
+public final class ExcelFixtures {
 
 	private ExcelFixtures() {
 	}
 
-	static byte[] xlsx(SheetSpec... sheets) {
+	public static byte[] xlsx(SheetSpec... sheets) {
 		return write(ExcelTypeEnum.XLSX, sheets);
 	}
 
-	static byte[] xls(SheetSpec... sheets) {
+	public static byte[] xls(SheetSpec... sheets) {
 		return write(ExcelTypeEnum.XLS, sheets);
 	}
 
-	static SheetSpec sheet(int index, String name, List<WriteCellData<?>>... rows) {
+	public static SheetSpec sheet(int index, String name, List<WriteCellData<?>>... rows) {
 		return new SheetSpec(index, name, false, List.of(rows));
 	}
 
@@ -38,23 +38,23 @@ final class ExcelFixtures {
 		return new SheetSpec(index, name, true, List.of(rows));
 	}
 
-	static List<WriteCellData<?>> row(WriteCellData<?>... cells) {
+	public static List<WriteCellData<?>> row(WriteCellData<?>... cells) {
 		return List.of(cells);
 	}
 
-	static WriteCellData<?> text(String value) {
+	public static WriteCellData<?> text(String value) {
 		return new WriteCellData<>(value);
 	}
 
-	static WriteCellData<?> number(String value) {
+	public static WriteCellData<?> number(String value) {
 		return new WriteCellData<>(new BigDecimal(value));
 	}
 
-	static WriteCellData<?> percent(String value) {
+	public static WriteCellData<?> percent(String value) {
 		return styled(value, "0.00%");
 	}
 
-	static WriteCellData<?> thousands(String value) {
+	public static WriteCellData<?> thousands(String value) {
 		return styled(value, "#,##0.00");
 	}
 
@@ -98,7 +98,7 @@ final class ExcelFixtures {
 		return out.toByteArray();
 	}
 
-	record SheetSpec(int index, String name, boolean hidden, List<List<WriteCellData<?>>> rows) {
+	public record SheetSpec(int index, String name, boolean hidden, List<List<WriteCellData<?>>> rows) {
 	}
 
 	private static final class HiddenSheetHandler implements SheetWriteHandler {

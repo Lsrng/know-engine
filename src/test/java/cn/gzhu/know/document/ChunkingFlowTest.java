@@ -23,6 +23,7 @@ import cn.gzhu.know.conversion.ConversionRequest;
 import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
+import cn.gzhu.know.conversion.ExcelConverter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -59,6 +60,9 @@ class ChunkingFlowTest {
 	private FakeDocumentConverter converter;
 
 	@Autowired
+	private FakeExcelConverter excelConverter;
+
+	@Autowired
 	private FakeChunkStore chunkStore;
 
 	@Autowired
@@ -69,6 +73,7 @@ class ChunkingFlowTest {
 		storage.reset();
 		repository.reset();
 		converter.reset();
+		excelConverter.reset();
 		chunkStore.reset();
 	}
 
@@ -88,7 +93,30 @@ class ChunkingFlowTest {
 	}
 
 	@Test
-	void spreadsheetStaysUploadedAndUnchunked() throws Exception {
+	void spreadsheetSummaryIsChunkedPerSheet() throws Exception {
+		excelConverter.result = Optional.of(new ConversionResult(
+				("## 工作表：销售\n\n物理表名：`x1s0`\n\n## 工作表：库存\n\n物理表名：`x1s1`")
+					.getBytes(StandardCharsets.UTF_8),
+				List.of()));
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "sheet.xlsx",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+			.andExpect(status().isOk());
+
+		assertEquals(DocumentStatus.CHUNKED.name(), repository.documents.get(1L).getStatus());
+		List<ChunkDraft> drafts = chunkStore.chunks.get(1L);
+		assertEquals(2, drafts.size());
+		assertEquals("工作表：销售", drafts.get(0).sectionPath());
+		assertEquals("工作表：库存", drafts.get(1).sectionPath());
+		assertTrue(drafts.get(0).content().contains("x1s0"));
+	}
+
+	@Test
+	void spreadsheetWithNoStructuredSheetStaysUploadedAndUnchunked() throws Exception {
+		excelConverter.result = Optional.empty();
+
 		mvc.perform(multipart("/api/documents")
 				.file(new MockMultipartFile("file", "sheet.xlsx",
 						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -170,6 +198,11 @@ class ChunkingFlowTest {
 		@Bean
 		FakeDocumentConverter documentConverter() {
 			return new FakeDocumentConverter();
+		}
+
+		@Bean
+		FakeExcelConverter excelConverter() {
+			return new FakeExcelConverter();
 		}
 
 		@Bean
@@ -269,6 +302,20 @@ class ChunkingFlowTest {
 
 		void reset() {
 			failure = null;
+		}
+	}
+
+	static class FakeExcelConverter implements ExcelConverter {
+
+		Optional<ConversionResult> result = Optional.empty();
+
+		@Override
+		public Optional<ConversionResult> convert(ConversionRequest request) {
+			return result;
+		}
+
+		void reset() {
+			result = Optional.empty();
 		}
 	}
 

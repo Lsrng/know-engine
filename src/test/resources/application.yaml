@@ -5,6 +5,13 @@ spring:
     username: sa
     password:
 
+tabular:
+  ro:
+    url: "jdbc:h2:mem:know_tabular;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE"
+    username: sa
+    password:
+    maximum-pool-size: 2
+
 minio:
   endpoint: http://localhost:9000
   bucket: test-documents

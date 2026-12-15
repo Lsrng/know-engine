@@ -16,6 +16,7 @@ import cn.gzhu.know.conversion.ConversionRequest;
 import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
+import cn.gzhu.know.conversion.ExcelConverter;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -54,11 +55,15 @@ class ConversionFlowTest {
 	@Autowired
 	private FakeDocumentConverter converter;
 
+	@Autowired
+	private FakeExcelConverter excelConverter;
+
 	@BeforeEach
 	void resetBoundaries() {
 		storage.reset();
 		repository.reset();
 		converter.reset();
+		excelConverter.reset();
 	}
 
 	@ParameterizedTest
@@ -80,8 +85,29 @@ class ConversionFlowTest {
 	}
 
 	@Test
-	void spreadsheetUploadIsSkippedAndStaysUploaded() throws Exception {
+	void spreadsheetUploadGetsExcelSummaryAndMetadata() throws Exception {
 		byte[] content = "spreadsheet".getBytes(StandardCharsets.UTF_8);
+		byte[] summary = "## 工作表：销售\n\n物理表名：`x1s0`".getBytes(StandardCharsets.UTF_8);
+		excelConverter.result = Optional.of(new ConversionResult(summary, List.of()));
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "sheet.xlsx",
+						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", content)))
+			.andExpect(status().isOk());
+
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertEquals("converted/1/excel.md", document.getConvertedObjectKey());
+		assertArrayEquals(summary, storage.objects.get("converted/1/excel.md"));
+		assertEquals(1L, excelConverter.request.documentId());
+		assertEquals("xlsx", excelConverter.request.extension());
+		assertArrayEquals(content, excelConverter.request.content());
+	}
+
+	@Test
+	void spreadsheetWithNoStructuredSheetStaysUploaded() throws Exception {
+		byte[] content = "spreadsheet".getBytes(StandardCharsets.UTF_8);
+		excelConverter.result = Optional.empty();
 
 		mvc.perform(multipart("/api/documents")
 				.file(new MockMultipartFile("file", "sheet.xlsx",
@@ -92,6 +118,19 @@ class ConversionFlowTest {
 		assertEquals(DocumentStatus.UPLOADED.name(), document.getStatus());
 		assertNull(document.getConvertedObjectKey());
 		assertEquals(0, storage.objects.keySet().stream().filter(key -> key.startsWith("converted/")).count());
+	}
+
+	@Test
+	void failedSpreadsheetConversionKeepsDocumentUploaded() throws Exception {
+		excelConverter.failure = new IllegalStateException("unreadable workbook");
+
+		mvc.perform(multipart("/api/documents")
+				.file(new MockMultipartFile("file", "sheet.xls", "application/vnd.ms-excel",
+						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+			.andExpect(status().isOk());
+
+		assertEquals(DocumentStatus.UPLOADED.name(), repository.documents.get(1L).getStatus());
+		assertNull(repository.documents.get(1L).getConvertedObjectKey());
 	}
 
 	@ParameterizedTest
@@ -170,6 +209,11 @@ class ConversionFlowTest {
 		@Bean
 		FakeDocumentConverter documentConverter() {
 			return new FakeDocumentConverter();
+		}
+
+		@Bean
+		FakeExcelConverter excelConverter() {
+			return new FakeExcelConverter();
 		}
 	}
 
@@ -267,6 +311,30 @@ class ConversionFlowTest {
 		void reset() {
 			failure = null;
 			assets = List.of();
+		}
+	}
+
+	static class FakeExcelConverter implements ExcelConverter {
+
+		RuntimeException failure;
+
+		Optional<ConversionResult> result = Optional.of(new ConversionResult("## 工作表：销售\n".getBytes(StandardCharsets.UTF_8), List.of()));
+
+		ConversionRequest request;
+
+		@Override
+		public Optional<ConversionResult> convert(ConversionRequest request) {
+			if (failure != null) {
+				throw failure;
+			}
+			this.request = request;
+			return result;
+		}
+
+		void reset() {
+			failure = null;
+			result = Optional.of(new ConversionResult("## 工作表：销售\n".getBytes(StandardCharsets.UTF_8), List.of()));
+			request = null;
 		}
 	}
 }

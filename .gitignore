@@ -10,7 +10,6 @@ src/main/resources/application-*.yml
 # 环境变量 / 密钥 / 证书
 .env
 .env.*
-!docker/.env.example
 *.key
 *.pem
 *.p12
@@ -20,6 +19,11 @@ src/main/resources/application-*.yml
 .agents/skills/
 .codebuddy/skills/
 skills-lock.json
+
+# ---------- 本地文档 / 需求 / 部署脚本（不提交） ----------
+.scratch/
+docs/
+docker/
 
 # ---------- 构建产物 ----------
 target/

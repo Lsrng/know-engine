@@ -164,6 +164,20 @@ class ExcelSheetIngestorTest {
 	}
 
 	@Test
+	void keepsFirstFiveSampleRowsForSummary() {
+		parser.sheet(0, "销售", regularSample(),
+				List.of(List.of("行1", "1"), List.of("行2", "2"), List.of("行3", "3"), List.of("行4", "4"),
+						List.of("行5", "5"), List.of("行6", "6")));
+
+		ExcelIngestionResult result = ingestor.ingest(7, new byte[0]);
+
+		SheetRecord record = result.sheets().get(0);
+		assertEquals(5, record.sampleRows().size());
+		assertEquals("行1", record.sampleRows().get(0).get(0));
+		assertEquals("行5", record.sampleRows().get(4).get(0));
+	}
+
+	@Test
 	void rejectsSheetWhenDataGrowsColumnsOutsideAnalysisRange() {
 		parser.sheet(0, "销售", regularSample(), List.of(List.of("华东", "100")));
 		parser.shapeChanged.add(0);

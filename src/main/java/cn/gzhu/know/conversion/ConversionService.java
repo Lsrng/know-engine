@@ -27,19 +27,22 @@ public class ConversionService {
 	private static final Logger log = LoggerFactory.getLogger(ConversionService.class);
 
 	private static final Set<String> PASSTHROUGH_EXTENSIONS = Set.of("md", "txt");
-	private static final Set<String> SKIPPED_EXTENSIONS = Set.of("xls", "xlsx");
+
+	private static final Set<String> EXCEL_EXTENSIONS = Set.of("xls", "xlsx");
 
 	private final ObjectStorage storage;
 	private final DocumentRepository repository;
 	private final DocumentConverter converter;
+	private final ExcelConverter excelConverter;
 	private final ApplicationEventPublisher events;
 	private final String bucket;
 
 	public ConversionService(ObjectStorage storage, DocumentRepository repository, DocumentConverter converter,
-			ApplicationEventPublisher events, @Value("${minio.bucket}") String bucket) {
+			ExcelConverter excelConverter, ApplicationEventPublisher events, @Value("${minio.bucket}") String bucket) {
 		this.storage = storage;
 		this.repository = repository;
 		this.converter = converter;
+		this.excelConverter = excelConverter;
 		this.events = events;
 		this.bucket = bucket;
 	}
@@ -51,36 +54,53 @@ public class ConversionService {
 			return;
 		}
 		String extension = document.getExtension();
-		if (SKIPPED_EXTENSIONS.contains(extension)) {
-			log.info("文档转换跳过: documentId={}, extension={}", documentId, extension);
-			return;
-		}
 		try {
 			if (PASSTHROUGH_EXTENSIONS.contains(extension)) {
 				markConverted(document, document.getObjectKey());
 				return;
 			}
-			byte[] original;
-			try (InputStream input = storage.get(bucket, document.getObjectKey())) {
-				original = input.readAllBytes();
+			if (EXCEL_EXTENSIONS.contains(extension)) {
+				convertExcel(document, extension);
+				return;
 			}
-			catch (IOException ex) {
-				throw new IllegalStateException("cannot read original", ex);
-			}
+			byte[] original = readOriginal(document);
 			ConversionResult result = converter.convert(new ConversionRequest(document.getId(),
 					document.getOriginalFilename(), extension, original));
 			String baseKey = "converted/" + documentId + "/";
 			// 先落附属文件再落 Markdown：Markdown 一旦可见，它引用的图片必须已经在存储里。
 			writeAssets(baseKey, documentId, result.assets());
-			byte[] markdown = result.markdown();
-			String markdownKey = baseKey + filenameOf(document.getObjectKey()) + ".md";
-			storage.put(bucket, markdownKey, new ByteArrayInputStream(markdown), markdown.length, "text/markdown");
-			markConverted(document, markdownKey);
+			writeMarkdown(document, baseKey + filenameOf(document.getObjectKey()) + ".md", result.markdown());
 		}
 		catch (Exception ex) {
 			log.error("文档转换失败: documentId={}, extension={}, reason={}, detail={}", documentId, extension,
 					reasonOf(ex), detailOf(ex));
 		}
+	}
+
+	private void convertExcel(Document document, String extension) {
+		byte[] original = readOriginal(document);
+		ConversionResult result = excelConverter.convert(new ConversionRequest(document.getId(),
+				document.getOriginalFilename(), extension, original)).orElse(null);
+		if (result == null) {
+			return;
+		}
+		String baseKey = "converted/" + document.getId() + "/";
+		writeAssets(baseKey, document.getId(), result.assets());
+		writeMarkdown(document, baseKey + "excel.md", result.markdown());
+	}
+
+	private byte[] readOriginal(Document document) {
+		try (InputStream input = storage.get(bucket, document.getObjectKey())) {
+			return input.readAllBytes();
+		}
+		catch (IOException ex) {
+			throw new IllegalStateException("cannot read original", ex);
+		}
+	}
+
+	private void writeMarkdown(Document document, String markdownKey, byte[] markdown) {
+		storage.put(bucket, markdownKey, new ByteArrayInputStream(markdown), markdown.length, "text/markdown");
+		markConverted(document, markdownKey);
 	}
 
 	private String detailOf(Throwable ex) {

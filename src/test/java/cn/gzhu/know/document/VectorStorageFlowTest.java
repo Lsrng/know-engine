@@ -10,6 +10,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import cn.gzhu.know.chunk.AsyncChunkingTaskDispatcher;
@@ -24,6 +25,14 @@ import cn.gzhu.know.conversion.ConversionRequest;
 import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
+import cn.gzhu.know.excel.ExcelFixtures;
+import cn.gzhu.know.excel.ExcelSheetConverter;
+import cn.gzhu.know.excel.ExcelSheetIngestor;
+import cn.gzhu.know.excel.ExcelSheetStore;
+import cn.gzhu.know.excel.ExcelSummaryMarkdown;
+import cn.gzhu.know.excel.FesodSheetParser;
+import cn.gzhu.know.excel.SheetRecord;
+import cn.gzhu.know.excel.SheetTableGateway;
 import cn.gzhu.know.vector.AsyncVectorStorageTaskDispatcher;
 import cn.gzhu.know.vector.ChunkIndex;
 import cn.gzhu.know.vector.ChunkVector;
@@ -42,6 +51,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -50,6 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Import({DocumentUploadService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
 		ChunkingTrigger.class, AsyncChunkingTaskDispatcher.class, ChunkingService.class, MarkdownChunkSplitter.class,
 		VectorStorageTrigger.class, AsyncVectorStorageTaskDispatcher.class, VectorStorageService.class,
+		ExcelSheetConverter.class, ExcelSheetIngestor.class, FesodSheetParser.class, ExcelSummaryMarkdown.class,
 		VectorStorageFlowTest.Boundaries.class})
 class VectorStorageFlowTest {
 
@@ -71,6 +82,12 @@ class VectorStorageFlowTest {
 	@Autowired
 	private FakeChunkIndex chunkIndex;
 
+	@Autowired
+	private FakeSheetTableGateway sheetTableGateway;
+
+	@Autowired
+	private FakeExcelSheetStore excelSheetStore;
+
 	@BeforeEach
 	void resetBoundaries() {
 		storage.reset();
@@ -78,6 +95,8 @@ class VectorStorageFlowTest {
 		chunkStore.reset();
 		embeddingClient.reset();
 		chunkIndex.reset();
+		sheetTableGateway.reset();
+		excelSheetStore.reset();
 	}
 
 	@Test
@@ -119,11 +138,64 @@ class VectorStorageFlowTest {
 		assertEquals(DocumentStatus.VECTOR_STORED.name(), repository.documents.get(1L).getStatus());
 	}
 
+	@Test
+	void twoSheetSpreadsheetIsConvertedChunkedAndVectorStored() {
+		byte[] xlsx = ExcelFixtures.xlsx(
+				ExcelFixtures.sheet(0, "销售",
+						ExcelFixtures.row(ExcelFixtures.text("地区"), ExcelFixtures.text("达成率"),
+								ExcelFixtures.text("金额")),
+						ExcelFixtures.row(ExcelFixtures.text("华东"), ExcelFixtures.percent("0.125"),
+								ExcelFixtures.thousands("1234"))),
+				ExcelFixtures.sheet(1, "库存",
+						ExcelFixtures.row(ExcelFixtures.text("商品"), ExcelFixtures.text("数量")),
+						ExcelFixtures.row(ExcelFixtures.text("螺丝"), ExcelFixtures.number("100"))));
+		upload("workbook.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx);
+
+		assertEquals(DocumentStatus.VECTOR_STORED.name(), repository.documents.get(1L).getStatus());
+		assertEquals("converted/1/excel.md", repository.documents.get(1L).getConvertedObjectKey());
+		String markdown = new String(storage.objects.get("converted/1/excel.md"), StandardCharsets.UTF_8);
+		assertTrue(markdown.contains("## 工作表：销售"));
+		assertTrue(markdown.contains("## 工作表：库存"));
+		assertTrue(markdown.contains("x1s0"));
+		assertTrue(markdown.contains("x1s1"));
+
+		List<DocumentChunk> rows = chunkStore.rows.get(1L);
+		assertEquals(2, rows.size());
+		assertEquals(List.of("工作表：销售", "工作表：库存"),
+				rows.stream().map(DocumentChunk::getSectionPath).toList());
+		assertTrue(rows.stream().allMatch(row -> "LEAF".equals(row.getChunkLevel())));
+		assertEquals(2, embeddingClient.texts.size());
+		assertEquals(2, chunkIndex.indexed.size());
+		assertEquals(2, excelSheetStore.sheets.size());
+	}
+
+	@Test
+	void spreadsheetWithNoStructuredSheetStaysUploaded() {
+		byte[] xlsx = ExcelFixtures.xlsx(
+				ExcelFixtures.sheet(0, "说明", ExcelFixtures.row(ExcelFixtures.text("本表由销售部维护"))),
+				ExcelFixtures.sheet(1, "备注", ExcelFixtures.row(ExcelFixtures.text("仅供参考"))));
+		upload("workbook.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xlsx);
+
+		Document document = repository.documents.get(1L);
+		assertEquals(DocumentStatus.UPLOADED.name(), document.getStatus());
+		assertNull(document.getConvertedObjectKey());
+		assertTrue(storage.objects.keySet().stream().noneMatch(key -> key.startsWith("converted/")));
+		assertTrue(chunkStore.rows.isEmpty());
+		assertTrue(chunkIndex.indexed.isEmpty());
+		assertEquals(2, excelSheetStore.sheets.size());
+		assertTrue(excelSheetStore.sheets.stream().allMatch(sheet -> !sheet.ready()));
+		assertTrue(excelSheetStore.sheets.stream()
+			.allMatch(sheet -> sheet.evidence().startsWith("HEADER_NOT_FOUND")));
+	}
+
 	private void uploadMarkdown(String markdown) {
+		upload("notes.md", "text/markdown", markdown.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private void upload(String filename, String contentType, byte[] content) {
 		try {
 			mvc.perform(multipart("/api/documents")
-					.file(new MockMultipartFile("file", "notes.md", "text/markdown",
-							markdown.getBytes(StandardCharsets.UTF_8))))
+					.file(new MockMultipartFile("file", filename, contentType, content)))
 				.andExpect(status().isOk());
 		}
 		catch (Exception ex) {
@@ -167,6 +239,16 @@ class VectorStorageFlowTest {
 		@Bean
 		FakeChunkIndex chunkIndex() {
 			return new FakeChunkIndex();
+		}
+
+		@Bean
+		FakeSheetTableGateway sheetTableGateway() {
+			return new FakeSheetTableGateway();
+		}
+
+		@Bean
+		FakeExcelSheetStore excelSheetStore() {
+			return new FakeExcelSheetStore();
 		}
 	}
 
@@ -355,6 +437,52 @@ class VectorStorageFlowTest {
 			calls.clear();
 			indexed.clear();
 			failure = null;
+		}
+	}
+
+	static class FakeSheetTableGateway implements SheetTableGateway {
+
+		final List<String> calls = new ArrayList<>();
+
+		@Override
+		public void drop(String tableName) {
+			calls.add("drop:" + tableName);
+		}
+
+		@Override
+		public void create(String tableName, int columnCount) {
+			calls.add("create:" + tableName + ":" + columnCount);
+		}
+
+		@Override
+		public void insert(String tableName, int columnCount, List<Object[]> rows) {
+			calls.add("insert:" + tableName + ":" + rows.size());
+		}
+
+		void reset() {
+			calls.clear();
+		}
+	}
+
+	static class FakeExcelSheetStore implements ExcelSheetStore {
+
+		List<SheetRecord> sheets = new ArrayList<>();
+
+		@Override
+		public List<String> tableNames(long documentId) {
+			return sheets.stream()
+				.map(SheetRecord::tableName)
+				.filter(Objects::nonNull)
+				.toList();
+		}
+
+		@Override
+		public void replaceAll(long documentId, List<SheetRecord> sheets) {
+			this.sheets = List.copyOf(sheets);
+		}
+
+		void reset() {
+			sheets = new ArrayList<>();
 		}
 	}
 }

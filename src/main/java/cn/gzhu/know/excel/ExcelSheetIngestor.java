@@ -23,6 +23,8 @@ public class ExcelSheetIngestor {
 
 	static final int BATCH_SIZE = 500;
 
+	static final int SAMPLE_ROW_LIMIT = 5;
+
 	static final int EVIDENCE_MAX = 512;
 
 	private final ExcelSheetParser parser;
@@ -110,13 +112,14 @@ public class ExcelSheetIngestor {
 		log.info("Excel 工作表结构化完成: documentId={}, sheetIndex={}, rows={}, columns={}", documentId,
 				sheet.index(), sink.rows(), analysis.columnCount());
 		return new SheetRecord(sheet.index(), sheet.name(), tableName, SheetStatus.READY, sink.rows(),
-				analysis.columnCount(), analysis.headerRowNo(), truncate(analysis.evidence()), analysis.columns());
+				analysis.columnCount(), analysis.headerRowNo(), truncate(analysis.evidence()), analysis.columns(),
+				sink.samples());
 	}
 
 	private SheetRecord failed(SheetRef sheet, int rowCount, int columnCount, SheetFailureReason reason,
 			String detail) {
 		return new SheetRecord(sheet.index(), sheet.name(), null, SheetStatus.FAILED, rowCount, columnCount, null,
-				truncate(reason.name() + ": " + detail), List.of());
+				truncate(reason.name() + ": " + detail), List.of(), List.of());
 	}
 
 	private String truncate(String text) {
@@ -165,6 +168,8 @@ public class ExcelSheetIngestor {
 
 		private final List<Object[]> batch = new ArrayList<>(BATCH_SIZE);
 
+		private final List<List<String>> samples = new ArrayList<>(SAMPLE_ROW_LIMIT);
+
 		private int rows;
 
 		private BatchRowSink(String tableName, int columnCount) {
@@ -176,6 +181,9 @@ public class ExcelSheetIngestor {
 		public void accept(int rowNo, List<String> values) {
 			if (rows >= maxRows) {
 				throw new TooManyRowsException();
+			}
+			if (samples.size() < SAMPLE_ROW_LIMIT) {
+				samples.add(new ArrayList<>(values));
 			}
 			Object[] row = new Object[columnCount + 1];
 			row[0] = rowNo;
@@ -199,6 +207,10 @@ public class ExcelSheetIngestor {
 
 		private int rows() {
 			return rows;
+		}
+
+		private List<List<String>> samples() {
+			return samples;
 		}
 
 	}
