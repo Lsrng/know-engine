@@ -1,4 +1,6 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.mapper;
+
+import cn.gzhu.know.document.entity.Document;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;

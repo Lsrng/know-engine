@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.entity;
 
 import java.time.LocalDateTime;
 
@@ -9,8 +9,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 @TableName("document")
 public class Document {
 
-	// id 由 document_id_seq 的数据库自增预分配；这里关闭默认的雪花算法。
-	@TableId(value = "id", type = IdType.INPUT)
+	// id 由 document 表的数据库自增分配，插入后回填；这里关闭默认的雪花算法。
+	@TableId(value = "id", type = IdType.AUTO)
 	private Long id;
 
 	private Long uploadUserId;

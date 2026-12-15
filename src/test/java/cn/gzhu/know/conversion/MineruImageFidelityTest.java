@@ -17,10 +17,11 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import cn.gzhu.know.document.Document;
-import cn.gzhu.know.document.DocumentRepository;
-import cn.gzhu.know.document.ObjectStorage;
-import cn.gzhu.know.document.ObjectStorageException;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.exception.ObjectStorageException;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.storage.ObjectStorage;
+
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
@@ -181,6 +182,11 @@ class MineruImageFidelityTest {
 		}
 
 		@Override
+		public boolean exists(String bucket, String key) {
+			return objects.containsKey(key);
+		}
+
+		@Override
 		public void put(String bucket, String key, InputStream content, long size, String contentType) {
 			try (InputStream input = content) {
 				objects.put(key, input.readAllBytes());
@@ -214,15 +220,6 @@ class MineruImageFidelityTest {
 		}
 
 		@Override
-		public long nextId() {
-			return 2L;
-		}
-
-		@Override
-		public void releaseId(long id) {
-		}
-
-		@Override
 		public void save(Document document) {
 			documents.put(document.getId(), document);
 		}
@@ -240,6 +237,11 @@ class MineruImageFidelityTest {
 		@Override
 		public void deleteById(long id) {
 			documents.remove(id);
+		}
+
+		@Override
+		public void deleteByObjectKey(String objectKey) {
+			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
 	}
 }

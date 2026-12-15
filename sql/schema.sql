@@ -7,17 +7,12 @@ CREATE DATABASE IF NOT EXISTS `know`
 
 USE `know`;
 
--- 对象键含 documentId，需在写 MinIO 前取得 id；仍由数据库自增分配，不使用雪花算法。
-CREATE TABLE IF NOT EXISTS `document_id_seq` (
-    `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '分配出的文档 ID',
-    PRIMARY KEY (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档 ID 分配器';
-
+-- 对象键含随机 UUID，不依赖 documentId；document.id 由数据库自增作为唯一主键分配源。
 CREATE TABLE IF NOT EXISTS `document` (
     `id`                   BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键，对外 documentId',
     `upload_user_id`       BIGINT NULL COMMENT '上传用户ID，鉴权切片落地后填充',
     `original_filename`    VARCHAR(255) NOT NULL COMMENT '原始文件名',
-    `object_key`           VARCHAR(512) NOT NULL COMMENT '原件对象键：documents/{id}/{清洗后文件名}',
+    `object_key`           VARCHAR(512) NOT NULL COMMENT '原件对象键：documents/{随机 UUID}/{清洗后文件名}',
     `converted_object_key` VARCHAR(512) NULL COMMENT '转换产物对象键，转换切片落地后填充',
     `content_type`         VARCHAR(127) NOT NULL COMMENT 'MIME 类型',
     `extension`            VARCHAR(16) NOT NULL COMMENT '小写扩展名，不带点',
@@ -25,7 +20,8 @@ CREATE TABLE IF NOT EXISTS `document` (
     `status`               VARCHAR(32) NOT NULL COMMENT 'INIT / UPLOADED / CONVERTED / CHUNKED / VECTOR_STORED',
     `created_at`           DATETIME(3) NOT NULL COMMENT '创建时间',
     `updated_at`           DATETIME(3) NOT NULL COMMENT '状态变更时间',
-    PRIMARY KEY (`id`)
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_object_key` (`object_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档';
 
 -- 分块表，对应 spec: .scratch/document-chunking/spec.md，决策见 ADR-0007。

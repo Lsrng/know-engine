@@ -11,10 +11,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import cn.gzhu.know.document.Document;
-import cn.gzhu.know.document.DocumentRepository;
-import cn.gzhu.know.document.DocumentStatus;
-import cn.gzhu.know.document.ObjectStorage;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.storage.ObjectStorage;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.flow;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -24,6 +24,14 @@ import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
 import cn.gzhu.know.conversion.ExcelConverter;
+import cn.gzhu.know.document.controller.DocumentController;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.exception.ObjectStorageException;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.service.DocumentUploadService;
+import cn.gzhu.know.document.storage.ObjectStorage;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +54,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		ChunkingTrigger.class, AsyncChunkingTaskDispatcher.class, ChunkingService.class, MarkdownChunkSplitter.class,
 		ChunkingFlowTest.Boundaries.class})
 class ChunkingFlowTest {
+
+	private static final byte[] XLSX_CONTENT = {
+			'P', 'K', 0x03, 0x04, 's', 'p', 'r', 'e', 'a', 'd', 's', 'h', 'e', 'e', 't' };
 
 	@Autowired
 	private MockMvc mvc;
@@ -102,7 +113,7 @@ class ChunkingFlowTest {
 		mvc.perform(multipart("/api/documents")
 				.file(new MockMultipartFile("file", "sheet.xlsx",
 						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+						XLSX_CONTENT)))
 			.andExpect(status().isOk());
 
 		assertEquals(DocumentStatus.CHUNKED.name(), repository.documents.get(1L).getStatus());
@@ -120,7 +131,7 @@ class ChunkingFlowTest {
 		mvc.perform(multipart("/api/documents")
 				.file(new MockMultipartFile("file", "sheet.xlsx",
 						"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+						XLSX_CONTENT)))
 			.andExpect(status().isOk());
 
 		assertEquals(DocumentStatus.UPLOADED.name(), repository.documents.get(1L).getStatus());
@@ -155,8 +166,9 @@ class ChunkingFlowTest {
 		uploadMarkdown("# 笔记\n正文第一句。\n\n## 小节\n第二句。");
 		assertEquals(2, chunkStore.chunks.get(1L).size());
 
-		storage.objects.put("documents/1/notes.md", "# 新章\n只有一段。".getBytes(StandardCharsets.UTF_8));
-		repository.documents.get(1L).setStatus(DocumentStatus.CONVERTED.name());
+		Document document = repository.documents.get(1L);
+		storage.objects.put(document.getObjectKey(), "# 新章\n只有一段。".getBytes(StandardCharsets.UTF_8));
+		document.setStatus(DocumentStatus.CONVERTED.name());
 
 		chunkingService.chunk(1L);
 
@@ -220,6 +232,11 @@ class ChunkingFlowTest {
 		}
 
 		@Override
+		public boolean exists(String bucket, String key) {
+			return objects.containsKey(key);
+		}
+
+		@Override
 		public void put(String bucket, String key, InputStream content, long size, String contentType) {
 			try (InputStream input = content) {
 				objects.put(key, input.readAllBytes());
@@ -254,16 +271,8 @@ class ChunkingFlowTest {
 		long nextId = 1;
 
 		@Override
-		public long nextId() {
-			return nextId++;
-		}
-
-		@Override
-		public void releaseId(long id) {
-		}
-
-		@Override
 		public void save(Document document) {
+			document.setId(nextId++);
 			documents.put(document.getId(), document);
 		}
 
@@ -280,6 +289,11 @@ class ChunkingFlowTest {
 		@Override
 		public void deleteById(long id) {
 			documents.remove(id);
+		}
+
+		@Override
+		public void deleteByObjectKey(String objectKey) {
+			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
 
 		void reset() {

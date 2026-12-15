@@ -1,30 +1,20 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.repository;
 
 import java.util.Optional;
 
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.mapper.DocumentMapper;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class MyBatisPlusDocumentRepository implements DocumentRepository {
 
 	private final DocumentMapper documentMapper;
-	private final DocumentIdSequenceMapper sequenceMapper;
 
-	public MyBatisPlusDocumentRepository(DocumentMapper documentMapper, DocumentIdSequenceMapper sequenceMapper) {
+	public MyBatisPlusDocumentRepository(DocumentMapper documentMapper) {
 		this.documentMapper = documentMapper;
-		this.sequenceMapper = sequenceMapper;
-	}
-
-	@Override
-	public long nextId() {
-		DocumentIdSequence sequence = new DocumentIdSequence();
-		sequenceMapper.insert(sequence);
-		return sequence.getId();
-	}
-
-	@Override
-	public void releaseId(long id) {
-		sequenceMapper.deleteById(id);
 	}
 
 	@Override
@@ -45,5 +35,10 @@ public class MyBatisPlusDocumentRepository implements DocumentRepository {
 	@Override
 	public void deleteById(long id) {
 		documentMapper.deleteById(id);
+	}
+
+	@Override
+	public void deleteByObjectKey(String objectKey) {
+		documentMapper.delete(new LambdaQueryWrapper<Document>().eq(Document::getObjectKey, objectKey));
 	}
 }

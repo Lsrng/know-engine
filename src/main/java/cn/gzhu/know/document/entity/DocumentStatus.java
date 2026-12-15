@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.entity;
 
 public enum DocumentStatus {
 

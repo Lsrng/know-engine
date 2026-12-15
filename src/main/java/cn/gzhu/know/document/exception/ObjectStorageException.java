@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.exception;
 
 public class ObjectStorageException extends RuntimeException {
 

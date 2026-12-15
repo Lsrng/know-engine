@@ -9,9 +9,10 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 
-import cn.gzhu.know.document.Document;
-import cn.gzhu.know.document.DocumentMapper;
-import cn.gzhu.know.document.DocumentStatus;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.mapper.DocumentMapper;
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;

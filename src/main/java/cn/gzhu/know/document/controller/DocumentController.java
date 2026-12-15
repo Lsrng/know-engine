@@ -1,4 +1,7 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.controller;
+
+import cn.gzhu.know.document.dto.DocumentUploadResponse;
+import cn.gzhu.know.document.service.DocumentUploadService;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;

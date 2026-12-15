@@ -1,6 +1,8 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.storage;
 
 import java.io.InputStream;
+
+import cn.gzhu.know.document.exception.ObjectStorageException;
 
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
@@ -8,6 +10,8 @@ import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
+import io.minio.StatObjectArgs;
+import io.minio.errors.ErrorResponseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -40,6 +44,26 @@ public class MinioObjectStorage implements ObjectStorage {
 		catch (Exception ex) {
 			log.error("MinIO bucket 检查失败: {}", ex.getClass().getSimpleName());
 			throw new ObjectStorageException("bucket 初始化失败", ex);
+		}
+	}
+
+	@Override
+	public boolean exists(String bucket, String key) {
+		try {
+			client.statObject(StatObjectArgs.builder().bucket(bucket).object(key).build());
+			return true;
+		}
+		catch (ErrorResponseException ex) {
+			String code = ex.errorResponse() == null ? null : ex.errorResponse().code();
+			if ("NoSuchKey".equals(code) || "NoSuchObject".equals(code)) {
+				return false;
+			}
+			log.warn("MinIO 对象存在性检查失败: {}", ex.getClass().getSimpleName());
+			throw new ObjectStorageException("对象存在性检查失败", ex);
+		}
+		catch (Exception ex) {
+			log.warn("MinIO 对象存在性检查失败: {}", ex.getClass().getSimpleName());
+			throw new ObjectStorageException("对象存在性检查失败", ex);
 		}
 	}
 

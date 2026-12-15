@@ -4,9 +4,10 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import cn.gzhu.know.chat.ChatController;
-import cn.gzhu.know.document.DocumentController;
-import cn.gzhu.know.document.DocumentUploadException;
+import cn.gzhu.know.document.controller.DocumentController;
+import cn.gzhu.know.document.exception.DocumentUploadException;
 import cn.gzhu.know.tabular.TabularQueryController;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;

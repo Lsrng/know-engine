@@ -1,11 +1,20 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.service;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 import cn.gzhu.know.conversion.ConversionTaskDispatcher;
+import cn.gzhu.know.document.dto.DocumentUploadResponse;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.exception.DocumentUploadException;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.storage.ObjectStorage;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +27,8 @@ public class DocumentUploadService {
 	private static final Logger log = LoggerFactory.getLogger(DocumentUploadService.class);
 
 	static final long MAX_FILE_SIZE = 50L * 1024 * 1024;
+
+	private static final int MAX_OBJECT_KEY_ATTEMPTS = 3;
 
 	private static final Map<String, String> MIME_BY_EXTENSION = Map.of(
 			"pdf", "application/pdf",
@@ -52,18 +63,10 @@ public class DocumentUploadService {
 		String basename = baseName(file.getOriginalFilename());
 		String extension = extension(basename);
 		String contentType = contentType(file.getContentType(), extension);
+		precheckContent(file, extension);
 		String sanitizedName = sanitizedName(basename, extension);
+		String objectKey = reserveObjectKey(sanitizedName);
 
-		long id;
-		try {
-			id = repository.nextId();
-		}
-		catch (RuntimeException ex) {
-			log.error("文档 ID 分配失败: {}", ex.getClass().getSimpleName());
-			throw storageFailure();
-		}
-
-		String objectKey = "documents/" + id + "/" + sanitizedName;
 		try (InputStream input = file.getInputStream()) {
 			storage.put(bucket, objectKey, input, file.getSize(), contentType);
 		}
@@ -72,17 +75,14 @@ public class DocumentUploadService {
 				throw documentUploadException;
 			}
 			log.warn("原件写入对象存储失败: {}", ex.getClass().getSimpleName());
-			releaseId(id);
 			throw storageFailure();
 		}
 		catch (Exception ex) {
 			log.warn("读取上传文件失败: {}", ex.getClass().getSimpleName());
-			releaseId(id);
 			throw storageFailure();
 		}
 
 		Document document = new Document();
-		document.setId(id);
 		document.setOriginalFilename(file.getOriginalFilename());
 		document.setObjectKey(objectKey);
 		document.setContentType(contentType);
@@ -98,25 +98,63 @@ public class DocumentUploadService {
 		}
 		catch (RuntimeException ex) {
 			log.warn("文档元数据写入失败: {}", ex.getClass().getSimpleName());
-			releaseId(id);
+			boolean recordRemoved = false;
 			try {
-				repository.deleteById(id);
+				repository.deleteByObjectKey(objectKey);
+				recordRemoved = true;
 			}
 			catch (RuntimeException cleanupEx) {
 				log.error("补偿删除文档记录失败: {}", cleanupEx.getClass().getSimpleName());
 			}
-			try {
-				storage.delete(bucket, objectKey);
-			}
-			catch (RuntimeException cleanupEx) {
-				log.error("补偿删除对象失败: {}", cleanupEx.getClass().getSimpleName());
+			if (recordRemoved) {
+				try {
+					storage.delete(bucket, objectKey);
+				}
+				catch (RuntimeException cleanupEx) {
+					log.error("补偿删除对象失败: {}", cleanupEx.getClass().getSimpleName());
+				}
 			}
 			throw storageFailure();
 		}
 
+		long id = document.getId();
 		conversionTaskDispatcher.dispatch(id);
 
 		return new DocumentUploadResponse(id, DocumentStatus.UPLOADED.name());
+	}
+
+	private void precheckContent(MultipartFile file, String extension) {
+		byte[] sample;
+		try (InputStream input = file.getInputStream()) {
+			sample = input.readNBytes(ContentPrecheck.SAMPLE_LIMIT);
+		}
+		catch (IOException ex) {
+			log.warn("读取上传文件失败: {}", ex.getClass().getSimpleName());
+			throw storageFailure();
+		}
+		if (!ContentPrecheck.matchesExtension(extension, sample)) {
+			log.warn("文件内容预检失败: extension={}", extension);
+			throw new DocumentUploadException(DocumentUploadException.Reason.INVALID_FORMAT,
+					"文件内容与扩展名不一致");
+		}
+	}
+
+	private String reserveObjectKey(String sanitizedName) {
+		for (int attempt = 1; attempt <= MAX_OBJECT_KEY_ATTEMPTS; attempt++) {
+			String objectKey = "documents/" + UUID.randomUUID() + "/" + sanitizedName;
+			try {
+				if (!storage.exists(bucket, objectKey)) {
+					return objectKey;
+				}
+			}
+			catch (RuntimeException ex) {
+				log.warn("对象键存在性检查失败: {}", ex.getClass().getSimpleName());
+				throw storageFailure();
+			}
+			log.warn("对象键已存在，重新生成: attempt={}", attempt);
+		}
+		log.error("对象键重试次数耗尽: attempts={}", MAX_OBJECT_KEY_ATTEMPTS);
+		throw storageFailure();
 	}
 
 	private String baseName(String originalFilename) {
@@ -173,15 +211,6 @@ public class DocumentUploadService {
 			return "document." + extension;
 		}
 		return cleaned.toString();
-	}
-
-	private void releaseId(long id) {
-		try {
-			repository.releaseId(id);
-		}
-		catch (RuntimeException cleanupEx) {
-			log.error("补偿回收文档 ID 失败: {}", cleanupEx.getClass().getSimpleName());
-		}
 	}
 
 	private DocumentUploadException invalidFormat() {

@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.flow;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -17,6 +17,14 @@ import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
 import cn.gzhu.know.conversion.ExcelConverter;
+import cn.gzhu.know.document.controller.DocumentController;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.exception.ObjectStorageException;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.service.DocumentUploadService;
+import cn.gzhu.know.document.storage.ObjectStorage;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -35,6 +43,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,9 +85,11 @@ class ConversionFlowTest {
 				.file(new MockMultipartFile("file", "notes." + extension, contentType, content)))
 			.andExpect(status().isOk());
 
-		String originalKey = "documents/1/notes." + extension;
-		assertArrayEquals(content, storage.objects.get(originalKey));
 		Document document = repository.documents.get(1L);
+		String originalKey = document.getObjectKey();
+		assertTrue(originalKey.startsWith("documents/"));
+		assertTrue(originalKey.endsWith("/notes." + extension));
+		assertArrayEquals(content, storage.objects.get(originalKey));
 		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
 		assertEquals(originalKey, document.getConvertedObjectKey());
 		assertEquals(0, storage.objects.keySet().stream().filter(key -> key.startsWith("converted/")).count());
@@ -86,7 +97,7 @@ class ConversionFlowTest {
 
 	@Test
 	void spreadsheetUploadGetsExcelSummaryAndMetadata() throws Exception {
-		byte[] content = "spreadsheet".getBytes(StandardCharsets.UTF_8);
+		byte[] content = ZIP_CONTENT;
 		byte[] summary = "## 工作表：销售\n\n物理表名：`x1s0`".getBytes(StandardCharsets.UTF_8);
 		excelConverter.result = Optional.of(new ConversionResult(summary, List.of()));
 
@@ -106,7 +117,7 @@ class ConversionFlowTest {
 
 	@Test
 	void spreadsheetWithNoStructuredSheetStaysUploaded() throws Exception {
-		byte[] content = "spreadsheet".getBytes(StandardCharsets.UTF_8);
+		byte[] content = ZIP_CONTENT;
 		excelConverter.result = Optional.empty();
 
 		mvc.perform(multipart("/api/documents")
@@ -125,8 +136,7 @@ class ConversionFlowTest {
 		excelConverter.failure = new IllegalStateException("unreadable workbook");
 
 		mvc.perform(multipart("/api/documents")
-				.file(new MockMultipartFile("file", "sheet.xls", "application/vnd.ms-excel",
-						"spreadsheet".getBytes(StandardCharsets.UTF_8))))
+				.file(new MockMultipartFile("file", "sheet.xls", "application/vnd.ms-excel", OLE2_CONTENT)))
 			.andExpect(status().isOk());
 
 		assertEquals(DocumentStatus.UPLOADED.name(), repository.documents.get(1L).getStatus());
@@ -136,16 +146,17 @@ class ConversionFlowTest {
 	@ParameterizedTest
 	@MethodSource("binaryFormats")
 	void binaryUploadGetsMarkdownObjectAndMetadata(String extension, String contentType) throws Exception {
-		byte[] content = ("original-" + extension).getBytes(StandardCharsets.UTF_8);
+		byte[] content = validBinaryContent(extension);
 
 		mvc.perform(multipart("/api/documents")
 				.file(new MockMultipartFile("file", "manual." + extension, contentType, content)))
 			.andExpect(status().isOk());
 
 		String convertedKey = "converted/1/manual." + extension + ".md";
-		assertArrayEquals(content, storage.objects.get("documents/1/manual." + extension));
-		assertArrayEquals("# 转换结果\n".getBytes(StandardCharsets.UTF_8), storage.objects.get(convertedKey));
 		Document document = repository.documents.get(1L);
+		assertTrue(document.getObjectKey().endsWith("/manual." + extension));
+		assertArrayEquals(content, storage.objects.get(document.getObjectKey()));
+		assertArrayEquals("# 转换结果\n".getBytes(StandardCharsets.UTF_8), storage.objects.get(convertedKey));
 		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
 		assertEquals(convertedKey, document.getConvertedObjectKey());
 	}
@@ -180,6 +191,22 @@ class ConversionFlowTest {
 	}
 
 	private static final byte[] PDF = "%PDF-1.7\nknowledge\n%%EOF".getBytes(StandardCharsets.UTF_8);
+
+	private static final byte[] OLE2_CONTENT = {
+			(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1,
+			's', 'p', 'r', 'e', 'a', 'd', 's', 'h', 'e', 'e', 't' };
+
+	private static final byte[] ZIP_CONTENT = {
+			'P', 'K', 0x03, 0x04, 's', 'p', 'r', 'e', 'a', 'd', 's', 'h', 'e', 'e', 't' };
+
+	private static byte[] validBinaryContent(String extension) {
+		return switch (extension) {
+			case "pdf" -> PDF;
+			case "doc" -> OLE2_CONTENT;
+			case "docx" -> ZIP_CONTENT;
+			default -> throw new IllegalArgumentException(extension);
+		};
+	}
 
 	private static Stream<Arguments> binaryFormats() {
 		return Stream.of(
@@ -226,6 +253,11 @@ class ConversionFlowTest {
 		}
 
 		@Override
+		public boolean exists(String bucket, String key) {
+			return objects.containsKey(key);
+		}
+
+		@Override
 		public void put(String bucket, String key, InputStream content, long size, String contentType) {
 			try (InputStream input = content) {
 				objects.put(key, input.readAllBytes());
@@ -260,16 +292,8 @@ class ConversionFlowTest {
 		long nextId = 1;
 
 		@Override
-		public long nextId() {
-			return nextId++;
-		}
-
-		@Override
-		public void releaseId(long id) {
-		}
-
-		@Override
 		public void save(Document document) {
+			document.setId(nextId++);
 			documents.put(document.getId(), document);
 		}
 
@@ -286,6 +310,11 @@ class ConversionFlowTest {
 		@Override
 		public void deleteById(long id) {
 			documents.remove(id);
+		}
+
+		@Override
+		public void deleteByObjectKey(String objectKey) {
+			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
 
 		void reset() {

@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.document.storage;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;

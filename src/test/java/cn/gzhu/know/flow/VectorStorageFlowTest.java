@@ -1,4 +1,4 @@
-package cn.gzhu.know.document;
+package cn.gzhu.know.flow;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -25,6 +25,13 @@ import cn.gzhu.know.conversion.ConversionRequest;
 import cn.gzhu.know.conversion.ConversionResult;
 import cn.gzhu.know.conversion.ConversionService;
 import cn.gzhu.know.conversion.DocumentConverter;
+import cn.gzhu.know.document.controller.DocumentController;
+import cn.gzhu.know.document.entity.Document;
+import cn.gzhu.know.document.entity.DocumentStatus;
+import cn.gzhu.know.document.exception.ObjectStorageException;
+import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.service.DocumentUploadService;
+import cn.gzhu.know.document.storage.ObjectStorage;
 import cn.gzhu.know.excel.ExcelFixtures;
 import cn.gzhu.know.excel.ExcelSheetConverter;
 import cn.gzhu.know.excel.ExcelSheetIngestor;
@@ -39,6 +46,7 @@ import cn.gzhu.know.vector.ChunkVector;
 import cn.gzhu.know.vector.EmbeddingClient;
 import cn.gzhu.know.vector.VectorStorageService;
 import cn.gzhu.know.vector.VectorStorageTrigger;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -261,6 +269,11 @@ class VectorStorageFlowTest {
 		}
 
 		@Override
+		public boolean exists(String bucket, String key) {
+			return objects.containsKey(key);
+		}
+
+		@Override
 		public void put(String bucket, String key, InputStream content, long size, String contentType) {
 			try (InputStream input = content) {
 				objects.put(key, input.readAllBytes());
@@ -295,16 +308,8 @@ class VectorStorageFlowTest {
 		long nextId = 1;
 
 		@Override
-		public long nextId() {
-			return nextId++;
-		}
-
-		@Override
-		public void releaseId(long id) {
-		}
-
-		@Override
 		public void save(Document document) {
+			document.setId(nextId++);
 			documents.put(document.getId(), document);
 		}
 
@@ -321,6 +326,11 @@ class VectorStorageFlowTest {
 		@Override
 		public void deleteById(long id) {
 			documents.remove(id);
+		}
+
+		@Override
+		public void deleteByObjectKey(String objectKey) {
+			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
 
 		void reset() {
