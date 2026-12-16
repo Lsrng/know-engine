@@ -74,7 +74,34 @@ class MineruImageFidelityTest {
 			FakeObjectStorage storage = new FakeObjectStorage();
 			storage.objects.put("documents/1/manual.pdf", "%PDF-1.7\n/Type /Page\n%%EOF".getBytes(StandardCharsets.UTF_8));
 			FakeDocumentRepository repository = new FakeDocumentRepository(document());
-			new ConversionService(storage, repository, converter, request -> Optional.empty(), event -> { }, "bucket")
+			new ConversionService(storage, repository, converter, request -> Optional.empty(),
+					new cn.gzhu.know.excel.ExcelSheetStore() {
+						@Override
+						public java.util.List<String> tableNames(long documentId) {
+							return java.util.List.of();
+						}
+
+						@Override
+						public void replaceAll(long documentId, java.util.List<cn.gzhu.know.excel.SheetRecord> sheets) {
+						}
+
+						@Override
+						public void deleteByDocument(long documentId) {
+						}
+					},
+					new cn.gzhu.know.excel.SheetTableGateway() {
+						@Override
+						public void drop(String tableName) {
+						}
+
+						@Override
+						public void create(String tableName, int columnCount) {
+						}
+
+						@Override
+						public void insert(String tableName, int columnCount, java.util.List<Object[]> rows) {
+						}
+					}, event -> { }, "bucket")
 				.convert(1L);
 
 			Document converted = repository.documents.get(1L);
@@ -210,6 +237,11 @@ class MineruImageFidelityTest {
 		public void delete(String bucket, String key) {
 			objects.remove(key);
 		}
+		@Override
+		public void deleteByPrefix(String bucket, String prefix) {
+			objects.keySet().removeIf(key -> key.startsWith(prefix));
+		}
+
 	}
 
 	static class FakeDocumentRepository implements DocumentRepository {
@@ -244,5 +276,69 @@ class MineruImageFidelityTest {
 		public void deleteByObjectKey(String objectKey) {
 			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
+
+		@Override
+		public boolean markDeleted(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null) {
+				return false;
+			}
+			document.setDeletedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+		@Override
+		public boolean markConverted(long id, String convertedObjectKey) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"UPLOADED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setConvertedObjectKey(convertedObjectKey);
+			document.setStatus("CONVERTED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markChunked(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CONVERTED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("CHUNKED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markVectorStored(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CHUNKED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("VECTOR_STORED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public java.util.List<Document> findActive(long offset, int size) {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.sorted((left, right) -> Long.compare(right.getId(), left.getId()))
+				.skip(offset)
+				.limit(size)
+				.toList();
+		}
+
+		@Override
+		public long countActive() {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.count();
+		}
+
 	}
 }

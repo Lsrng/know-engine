@@ -48,6 +48,10 @@ public class ChunkingService {
 			log.warn("文档分块找不到元数据: documentId={}", documentId);
 			return;
 		}
+		if (document.getDeletedAt() != null) {
+			log.info("文档分块跳过: documentId={}, reason=deleted", documentId);
+			return;
+		}
 		if (!DocumentStatus.CONVERTED.name().equals(document.getStatus())) {
 			log.info("文档分块跳过: documentId={}, status={}", documentId, document.getStatus());
 			return;
@@ -59,7 +63,10 @@ public class ChunkingService {
 		try {
 			String markdown = read(storage.get(bucket, document.getConvertedObjectKey()));
 			List<ChunkDraft> drafts = splitter.split(markdown);
-			chunkStore.replaceAndMarkChunked(documentId, drafts);
+			if (!chunkStore.replaceAndMarkChunked(documentId, drafts)) {
+				log.info("文档分块跳过: documentId={}, reason=document-deleted-or-status-mismatch", documentId);
+				return;
+			}
 			events.publishEvent(new DocumentChunkedEvent(documentId));
 			log.info("文档分块完成: documentId={}, chunks={}", documentId, drafts.size());
 		}

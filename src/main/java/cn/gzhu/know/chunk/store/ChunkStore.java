@@ -7,7 +7,9 @@ import cn.gzhu.know.chunk.model.DocumentChunk;
 
 public interface ChunkStore {
 
-	void replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts);
+	boolean replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts);
 
 	List<DocumentChunk> findLeaves(long documentId);
+
+	void deleteByDocument(long documentId);
 }

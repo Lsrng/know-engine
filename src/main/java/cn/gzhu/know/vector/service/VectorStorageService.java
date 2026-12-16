@@ -1,6 +1,5 @@
 package cn.gzhu.know.vector.service;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -49,6 +48,10 @@ public class VectorStorageService {
 			log.warn("向量存储找不到元数据: documentId={}", documentId);
 			return;
 		}
+		if (document.getDeletedAt() != null) {
+			log.info("向量存储跳过: documentId={}, reason=deleted", documentId);
+			return;
+		}
 		if (!DocumentStatus.CHUNKED.name().equals(document.getStatus())) {
 			log.info("向量存储跳过: documentId={}, status={}", documentId, document.getStatus());
 			return;
@@ -85,9 +88,17 @@ public class VectorStorageService {
 				chunkIndex.index(vectors.subList(from, Math.min(from + INDEX_BATCH, vectors.size())));
 			}
 
-			document.setStatus(DocumentStatus.VECTOR_STORED.name());
-			document.setUpdatedAt(LocalDateTime.now());
-			repository.update(document);
+			if (!repository.markVectorStored(documentId)) {
+				log.info("向量存储未推进状态: documentId={}, reason=document-deleted-or-status-mismatch", documentId);
+				try {
+					chunkIndex.deleteByDocument(documentId);
+				}
+				catch (RuntimeException cleanupEx) {
+					log.error("向量存储清理失败: documentId={}, step=vector-index-cleanup, error={}", documentId,
+							cleanupEx.getClass().getSimpleName());
+				}
+				return;
+			}
 			log.info("文档向量存储完成: documentId={}, chunks={}, skipped={}", documentId, vectors.size(), skipped);
 		}
 		catch (Exception ex) {

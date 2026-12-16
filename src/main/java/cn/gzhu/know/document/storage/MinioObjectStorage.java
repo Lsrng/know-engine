@@ -1,16 +1,21 @@
 package cn.gzhu.know.document.storage;
 
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 import cn.gzhu.know.document.exception.ObjectStorageException;
 
 import io.minio.BucketExistsArgs;
 import io.minio.GetObjectArgs;
+import io.minio.ListObjectsArgs;
 import io.minio.MakeBucketArgs;
 import io.minio.MinioClient;
 import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
+import io.minio.Result;
 import io.minio.StatObjectArgs;
+import io.minio.messages.Item;
 import io.minio.errors.ErrorResponseException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -102,6 +107,31 @@ public class MinioObjectStorage implements ObjectStorage {
 		catch (Exception ex) {
 			log.warn("MinIO 对象删除失败: {}", ex.getClass().getSimpleName());
 			throw new ObjectStorageException("对象删除失败", ex);
+		}
+	}
+
+	@Override
+	public void deleteByPrefix(String bucket, String prefix) {
+		if (prefix == null || prefix.isEmpty()) {
+			return;
+		}
+		List<String> keys = new ArrayList<>();
+		try {
+			Iterable<Result<Item>> results = client.listObjects(ListObjectsArgs.builder()
+				.bucket(bucket)
+				.prefix(prefix)
+				.recursive(true)
+				.build());
+			for (Result<Item> result : results) {
+				keys.add(result.get().objectName());
+			}
+		}
+		catch (Exception ex) {
+			log.warn("MinIO 前缀对象列举失败: {}", ex.getClass().getSimpleName());
+			throw new ObjectStorageException("前缀对象列举失败", ex);
+		}
+		for (String key : keys) {
+			delete(bucket, key);
 		}
 	}
 }

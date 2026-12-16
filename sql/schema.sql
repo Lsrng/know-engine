@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `document` (
     `status`               VARCHAR(32) NOT NULL COMMENT 'INIT / UPLOADED / CONVERTED / CHUNKED / VECTOR_STORED',
     `created_at`           DATETIME(3) NOT NULL COMMENT '创建时间',
     `updated_at`           DATETIME(3) NOT NULL COMMENT '状态变更时间',
+    `deleted_at`           DATETIME(3) NULL COMMENT '删除时间，NULL 表示未删除',
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_object_key` (`object_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='文档';

@@ -13,4 +13,6 @@ public interface ObjectStorage {
 	InputStream get(String bucket, String key);
 
 	void delete(String bucket, String key);
+
+	void deleteByPrefix(String bucket, String prefix);
 }

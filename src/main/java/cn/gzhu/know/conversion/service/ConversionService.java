@@ -3,7 +3,6 @@ package cn.gzhu.know.conversion.service;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -19,9 +18,10 @@ import cn.gzhu.know.conversion.engine.DocumentConverter;
 import cn.gzhu.know.conversion.engine.ExcelConverter;
 import cn.gzhu.know.conversion.event.DocumentConvertedEvent;
 import cn.gzhu.know.document.entity.Document;
-import cn.gzhu.know.document.entity.DocumentStatus;
 import cn.gzhu.know.document.repository.DocumentRepository;
 import cn.gzhu.know.document.storage.ObjectStorage;
+import cn.gzhu.know.excel.ExcelSheetStore;
+import cn.gzhu.know.excel.SheetTableGateway;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,15 +42,20 @@ public class ConversionService {
 	private final DocumentRepository repository;
 	private final DocumentConverter converter;
 	private final ExcelConverter excelConverter;
+	private final ExcelSheetStore excelSheetStore;
+	private final SheetTableGateway sheetTableGateway;
 	private final ApplicationEventPublisher events;
 	private final String bucket;
 
 	public ConversionService(ObjectStorage storage, DocumentRepository repository, DocumentConverter converter,
-			ExcelConverter excelConverter, ApplicationEventPublisher events, @Value("${minio.bucket}") String bucket) {
+			ExcelConverter excelConverter, ExcelSheetStore excelSheetStore, SheetTableGateway sheetTableGateway,
+			ApplicationEventPublisher events, @Value("${minio.bucket}") String bucket) {
 		this.storage = storage;
 		this.repository = repository;
 		this.converter = converter;
 		this.excelConverter = excelConverter;
+		this.excelSheetStore = excelSheetStore;
+		this.sheetTableGateway = sheetTableGateway;
 		this.events = events;
 		this.bucket = bucket;
 	}
@@ -61,10 +66,14 @@ public class ConversionService {
 			log.warn("文档转换找不到元数据: documentId={}", documentId);
 			return;
 		}
+		if (document.getDeletedAt() != null) {
+			log.info("文档转换跳过: documentId={}, reason=deleted", documentId);
+			return;
+		}
 		String extension = document.getExtension();
 		try {
 			if (PASSTHROUGH_EXTENSIONS.contains(extension)) {
-				markConverted(document, document.getObjectKey());
+				markConverted(document, document.getObjectKey(), false);
 				return;
 			}
 			if (EXCEL_EXTENSIONS.contains(extension)) {
@@ -77,7 +86,7 @@ public class ConversionService {
 			String baseKey = "converted/" + documentId + "/";
 			// 先落附属文件再落 Markdown：Markdown 一旦可见，它引用的图片必须已经在存储里。
 			writeAssets(baseKey, documentId, result.assets());
-			writeMarkdown(document, baseKey + filenameOf(document.getObjectKey()) + ".md", result.markdown());
+			writeMarkdown(document, baseKey + filenameOf(document.getObjectKey()) + ".md", result.markdown(), false);
 		}
 		catch (Exception ex) {
 			log.error("文档转换失败: documentId={}, extension={}, reason={}, detail={}", documentId, extension,
@@ -94,7 +103,7 @@ public class ConversionService {
 		}
 		String baseKey = "converted/" + document.getId() + "/";
 		writeAssets(baseKey, document.getId(), result.assets());
-		writeMarkdown(document, baseKey + "excel.md", result.markdown());
+		writeMarkdown(document, baseKey + "excel.md", result.markdown(), true);
 	}
 
 	private byte[] readOriginal(Document document) {
@@ -106,9 +115,9 @@ public class ConversionService {
 		}
 	}
 
-	private void writeMarkdown(Document document, String markdownKey, byte[] markdown) {
+	private void writeMarkdown(Document document, String markdownKey, byte[] markdown, boolean excel) {
 		storage.put(bucket, markdownKey, new ByteArrayInputStream(markdown), markdown.length, "text/markdown");
-		markConverted(document, markdownKey);
+		markConverted(document, markdownKey, excel);
 	}
 
 	private String detailOf(Throwable ex) {
@@ -168,12 +177,38 @@ public class ConversionService {
 		return ex.getClass().getSimpleName();
 	}
 
-	private void markConverted(Document document, String convertedObjectKey) {
-		document.setConvertedObjectKey(convertedObjectKey);
-		document.setStatus(DocumentStatus.CONVERTED.name());
-		document.setUpdatedAt(LocalDateTime.now());
-		repository.update(document);
-		events.publishEvent(new DocumentConvertedEvent(document.getId()));
+	private void markConverted(Document document, String convertedObjectKey, boolean excel) {
+		long documentId = document.getId();
+		if (!repository.markConverted(documentId, convertedObjectKey)) {
+			log.info("文档转换未推进状态: documentId={}, reason=document-deleted-or-status-mismatch", documentId);
+			cleanupConvertedArtifacts(documentId, excel);
+			return;
+		}
+		events.publishEvent(new DocumentConvertedEvent(documentId));
+	}
+
+	private void cleanupConvertedArtifacts(long documentId, boolean excel) {
+		try {
+			storage.deleteByPrefix(bucket, "converted/" + documentId + "/");
+		}
+		catch (RuntimeException ex) {
+			log.error("转换产物清理失败: documentId={}, step=converted-prefix, error={}", documentId,
+					ex.getClass().getSimpleName());
+		}
+		if (!excel) {
+			return;
+		}
+		try {
+			List<String> tables = excelSheetStore.tableNames(documentId);
+			for (String table : tables) {
+				sheetTableGateway.drop(table);
+			}
+			excelSheetStore.deleteByDocument(documentId);
+		}
+		catch (RuntimeException ex) {
+			log.error("Excel 产物清理失败: documentId={}, step=excel-cleanup, error={}", documentId,
+					ex.getClass().getSimpleName());
+		}
 	}
 
 	private String filenameOf(String objectKey) {

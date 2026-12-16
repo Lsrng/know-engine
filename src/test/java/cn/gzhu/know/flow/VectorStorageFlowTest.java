@@ -14,6 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import cn.gzhu.know.chunk.async.AsyncChunkingTaskDispatcher;
+import cn.gzhu.know.vector.service.VectorStorageService;
 import cn.gzhu.know.chunk.model.ChunkDraft;
 import cn.gzhu.know.chunk.store.ChunkStore;
 import cn.gzhu.know.chunk.service.ChunkingService;
@@ -30,6 +31,8 @@ import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.entity.DocumentStatus;
 import cn.gzhu.know.document.exception.ObjectStorageException;
 import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.service.DocumentDeleteService;
+import cn.gzhu.know.document.service.DocumentListService;
 import cn.gzhu.know.document.service.DocumentUploadService;
 import cn.gzhu.know.document.storage.ObjectStorage;
 import cn.gzhu.know.excel.ExcelFixtures;
@@ -44,7 +47,6 @@ import cn.gzhu.know.vector.async.AsyncVectorStorageTaskDispatcher;
 import cn.gzhu.know.vector.index.ChunkIndex;
 import cn.gzhu.know.vector.model.ChunkVector;
 import cn.gzhu.know.vector.embedding.EmbeddingClient;
-import cn.gzhu.know.vector.service.VectorStorageService;
 import cn.gzhu.know.vector.service.VectorStorageTrigger;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -56,6 +58,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,7 +68,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DocumentController.class)
-@Import({DocumentUploadService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
+@Import({DocumentUploadService.class, DocumentListService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
 		ChunkingTrigger.class, AsyncChunkingTaskDispatcher.class, ChunkingService.class, MarkdownChunkSplitter.class,
 		VectorStorageTrigger.class, AsyncVectorStorageTaskDispatcher.class, VectorStorageService.class,
 		ExcelSheetConverter.class, ExcelSheetIngestor.class, FesodSheetParser.class, ExcelSummaryMarkdown.class,
@@ -96,6 +99,12 @@ class VectorStorageFlowTest {
 	@Autowired
 	private FakeExcelSheetStore excelSheetStore;
 
+	@Autowired
+	private VectorStorageService vectorStorageService;
+
+	@MockitoBean
+	private DocumentDeleteService documentDeleteService;
+
 	@BeforeEach
 	void resetBoundaries() {
 		storage.reset();
@@ -105,6 +114,55 @@ class VectorStorageFlowTest {
 		chunkIndex.reset();
 		sheetTableGateway.reset();
 		excelSheetStore.reset();
+	}
+
+	@Test
+	void deletedDocumentSkipsVectorStorage() {
+		Document document = new Document();
+		document.setId(1L);
+		document.setStatus(DocumentStatus.CHUNKED.name());
+		document.setDeletedAt(LocalDateTime.now());
+		repository.documents.put(1L, document);
+		chunkStore.rows.put(1L, List.of(leafChunk(1L)));
+
+		vectorStorageService.store(1L);
+
+		assertEquals(DocumentStatus.CHUNKED.name(), document.getStatus());
+		assertTrue(chunkIndex.calls.isEmpty());
+		assertTrue(embeddingClient.texts.isEmpty());
+		assertTrue(chunkIndex.indexed.isEmpty());
+	}
+
+	@Test
+	void inProgressDeletionCleansIndexedVectorsWithoutAdvancing() {
+		Document document = new Document();
+		document.setId(1L);
+		document.setStatus(DocumentStatus.CHUNKED.name());
+		document.setUpdatedAt(LocalDateTime.now());
+		repository.documents.put(1L, document);
+		chunkStore.rows.put(1L, List.of(leafChunk(1L)));
+		embeddingClient.onEmbed = () -> repository.markDeleted(1L);
+
+		vectorStorageService.store(1L);
+
+		assertEquals(DocumentStatus.CHUNKED.name(), document.getStatus());
+		assertTrue(document.getDeletedAt() != null);
+		assertEquals(List.of("delete:1", "index:1", "delete:1"), chunkIndex.calls);
+		assertTrue(chunkIndex.documentsWithVectors.isEmpty());
+	}
+
+	private DocumentChunk leafChunk(long documentId) {
+		DocumentChunk chunk = new DocumentChunk();
+		chunk.setId(1L);
+		chunk.setDocumentId(documentId);
+		chunk.setChunkLevel("LEAF");
+		chunk.setChunkType("TEXT");
+		chunk.setOrdinal(0);
+		chunk.setSectionPath("笔记");
+		chunk.setContent("正文第一句。");
+		chunk.setCharCount(6);
+		chunk.setContentHash("hash");
+		return chunk;
 	}
 
 	@Test
@@ -296,6 +354,11 @@ class VectorStorageFlowTest {
 		public void delete(String bucket, String key) {
 			objects.remove(key);
 		}
+		@Override
+		public void deleteByPrefix(String bucket, String prefix) {
+			objects.keySet().removeIf(key -> key.startsWith(prefix));
+		}
+
 
 		void reset() {
 			objects.clear();
@@ -333,6 +396,70 @@ class VectorStorageFlowTest {
 			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
 
+		@Override
+		public boolean markDeleted(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null) {
+				return false;
+			}
+			document.setDeletedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markConverted(long id, String convertedObjectKey) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"UPLOADED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setConvertedObjectKey(convertedObjectKey);
+			document.setStatus("CONVERTED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markChunked(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CONVERTED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("CHUNKED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markVectorStored(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CHUNKED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("VECTOR_STORED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+		@Override
+		public java.util.List<Document> findActive(long offset, int size) {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.sorted((left, right) -> Long.compare(right.getId(), left.getId()))
+				.skip(offset)
+				.limit(size)
+				.toList();
+		}
+
+		@Override
+		public long countActive() {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.count();
+		}
+
+
 		void reset() {
 			documents.clear();
 			nextId = 1;
@@ -357,7 +484,10 @@ class VectorStorageFlowTest {
 		}
 
 		@Override
-		public void replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+		public boolean replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+			if (!documents.markChunked(documentId)) {
+				return false;
+			}
 			List<DocumentChunk> chunks = new ArrayList<>();
 			Map<Integer, Long> ids = new HashMap<>();
 			for (int index = 0; index < drafts.size(); index++) {
@@ -376,10 +506,7 @@ class VectorStorageFlowTest {
 				chunks.add(chunk);
 			}
 			rows.put(documentId, chunks);
-			Document document = documents.documents.get(documentId);
-			document.setStatus(DocumentStatus.CHUNKED.name());
-			document.setUpdatedAt(LocalDateTime.now());
-			documents.update(document);
+			return true;
 		}
 
 		@Override
@@ -390,6 +517,11 @@ class VectorStorageFlowTest {
 				.toList();
 		}
 
+		@Override
+		public void deleteByDocument(long documentId) {
+			rows.remove(documentId);
+		}
+
 		void reset() {
 			rows.clear();
 		}
@@ -398,9 +530,13 @@ class VectorStorageFlowTest {
 	static class FakeEmbeddingClient implements EmbeddingClient {
 
 		final List<String> texts = new ArrayList<>();
+		Runnable onEmbed;
 
 		@Override
 		public List<float[]> embed(List<String> batch) {
+			if (onEmbed != null) {
+				onEmbed.run();
+			}
 			texts.addAll(batch);
 			List<float[]> vectors = new ArrayList<>(batch.size());
 			for (int i = 0; i < batch.size(); i++) {
@@ -413,6 +549,7 @@ class VectorStorageFlowTest {
 
 		void reset() {
 			texts.clear();
+			onEmbed = null;
 		}
 	}
 
@@ -420,6 +557,7 @@ class VectorStorageFlowTest {
 
 		final List<String> calls = new ArrayList<>();
 		final List<ChunkVector> indexed = new ArrayList<>();
+		final java.util.Set<Long> documentsWithVectors = new java.util.LinkedHashSet<>();
 		RuntimeException failure;
 
 		@Override
@@ -432,6 +570,7 @@ class VectorStorageFlowTest {
 			if (failure != null) {
 				throw failure;
 			}
+			documentsWithVectors.remove(documentId);
 		}
 
 		@Override
@@ -440,12 +579,16 @@ class VectorStorageFlowTest {
 			if (failure != null) {
 				throw failure;
 			}
+			for (ChunkVector vector : vectors) {
+				documentsWithVectors.add(vector.chunk().getDocumentId());
+			}
 			indexed.addAll(vectors);
 		}
 
 		void reset() {
 			calls.clear();
 			indexed.clear();
+			documentsWithVectors.clear();
 			failure = null;
 		}
 	}
@@ -489,6 +632,11 @@ class VectorStorageFlowTest {
 		@Override
 		public void replaceAll(long documentId, List<SheetRecord> sheets) {
 			this.sheets = List.copyOf(sheets);
+		}
+
+		@Override
+		public void deleteByDocument(long documentId) {
+			sheets = List.of();
 		}
 
 		void reset() {

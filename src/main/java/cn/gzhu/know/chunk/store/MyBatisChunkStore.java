@@ -16,6 +16,7 @@ import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.entity.DocumentStatus;
 import cn.gzhu.know.document.mapper.DocumentMapper;
 
+
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +34,18 @@ public class MyBatisChunkStore implements ChunkStore {
 
 	@Override
 	@Transactional
-	public void replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+	public boolean replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+		// 状态推进必须最先执行：文档已删除或状态不符时直接中止，不删除旧分块也不写入新分块。
+		int updated = documentMapper.update(null, Wrappers.<Document>lambdaUpdate()
+			.set(Document::getStatus, DocumentStatus.CHUNKED.name())
+			.set(Document::getUpdatedAt, LocalDateTime.now())
+			.eq(Document::getId, documentId)
+			.isNull(Document::getDeletedAt)
+			.eq(Document::getStatus, DocumentStatus.CONVERTED.name()));
+		if (updated == 0) {
+			return false;
+		}
+
 		chunkMapper.delete(Wrappers.<DocumentChunk>lambdaQuery().eq(DocumentChunk::getDocumentId, documentId));
 
 		Map<Integer, Long> ids = new HashMap<>();
@@ -54,11 +66,12 @@ public class MyBatisChunkStore implements ChunkStore {
 			chunkMapper.insert(chunk);
 			ids.put(index, chunk.getId());
 		}
+		return true;
+	}
 
-		documentMapper.update(null, Wrappers.<Document>lambdaUpdate()
-			.set(Document::getStatus, DocumentStatus.CHUNKED.name())
-			.set(Document::getUpdatedAt, LocalDateTime.now())
-			.eq(Document::getId, documentId));
+	@Override
+	public void deleteByDocument(long documentId) {
+		chunkMapper.delete(Wrappers.<DocumentChunk>lambdaQuery().eq(DocumentChunk::getDocumentId, documentId));
 	}
 
 	@Override

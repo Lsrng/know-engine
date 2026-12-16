@@ -5,7 +5,10 @@ import java.util.Map;
 
 import cn.gzhu.know.chat.ChatController;
 import cn.gzhu.know.document.controller.DocumentController;
+import cn.gzhu.know.document.exception.DocumentDeletionException;
+import cn.gzhu.know.document.exception.DocumentNotFoundException;
 import cn.gzhu.know.document.exception.DocumentUploadException;
+import cn.gzhu.know.document.exception.InvalidRequestException;
 import cn.gzhu.know.tabular.TabularQueryController;
 
 import org.slf4j.Logger;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @RestControllerAdvice(assignableTypes = {ChatController.class, DocumentController.class, TabularQueryController.class})
@@ -39,6 +43,31 @@ public class GlobalExceptionHandler {
 	public Map<String, String> handleUnreadableBody(HttpMessageNotReadableException ex) {
 		log.warn("请求体解析失败: {}", ex.getClass().getSimpleName());
 		return error("请求体不是合法的 JSON");
+	}
+
+	@ExceptionHandler(DocumentNotFoundException.class)
+	@ResponseStatus(HttpStatus.NOT_FOUND)
+	public Map<String, String> handleDocumentNotFound(DocumentNotFoundException ex) {
+		return error(ex.getMessage());
+	}
+
+	@ExceptionHandler(DocumentDeletionException.class)
+	@ResponseStatus(HttpStatus.BAD_GATEWAY)
+	public Map<String, String> handleDocumentDeletion(DocumentDeletionException ex) {
+		return error(ex.getMessage());
+	}
+
+	@ExceptionHandler(InvalidRequestException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public Map<String, String> handleInvalidRequest(InvalidRequestException ex) {
+		return error(ex.getMessage());
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	@ResponseStatus(HttpStatus.BAD_REQUEST)
+	public Map<String, String> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+		log.warn("请求参数类型不合法: {}", ex.getName());
+		return error("请求参数不合法");
 	}
 
 	@ExceptionHandler(RuntimeException.class)

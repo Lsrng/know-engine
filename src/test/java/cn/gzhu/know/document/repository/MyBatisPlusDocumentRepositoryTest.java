@@ -1,6 +1,7 @@
 package cn.gzhu.know.document.repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import cn.gzhu.know.document.entity.Document;
@@ -16,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,6 +47,7 @@ class MyBatisPlusDocumentRepositoryTest {
 				+ "status VARCHAR(32) NOT NULL, "
 				+ "created_at TIMESTAMP NOT NULL, "
 				+ "updated_at TIMESTAMP NOT NULL, "
+				+ "deleted_at TIMESTAMP NULL, "
 				+ "CONSTRAINT uk_object_key UNIQUE (object_key))");
 
 		MybatisConfiguration configuration = new MybatisConfiguration();
@@ -79,6 +82,65 @@ class MyBatisPlusDocumentRepositoryTest {
 
 		repository.deleteByObjectKey("documents/not-there/report.pdf");
 		assertEquals(1, jdbcTemplate.queryForObject("SELECT COUNT(*) FROM document", Integer.class));
+	}
+
+	@Test
+	void listsActiveDocumentsNewestFirstWithOffsetAndCount() {
+		repository.save(document("documents/uuid-1/report.pdf"));
+		repository.save(document("documents/uuid-2/report.pdf"));
+		repository.save(document("documents/uuid-3/report.pdf"));
+		repository.save(document("documents/uuid-4/report.pdf"));
+		jdbcTemplate.update("UPDATE document SET deleted_at = ? WHERE object_key = ?",
+				LocalDateTime.of(2026, 12, 16, 10, 0), "documents/uuid-2/report.pdf");
+
+		assertEquals(3L, repository.countActive());
+		assertEquals(List.of(4L, 3L), repository.findActive(0, 2).stream().map(Document::getId).toList());
+		assertEquals(List.of(1L), repository.findActive(2, 2).stream().map(Document::getId).toList());
+		assertTrue(repository.findActive(3, 2).isEmpty());
+	}
+
+	@Test
+	void marksDeletedOnlyOnceAndKeepsStatusAndUpdatedAt() {
+		Document document = document("documents/uuid-mark/report.pdf");
+		LocalDateTime updatedAt = LocalDateTime.of(2026, 12, 16, 10, 0);
+		document.setUpdatedAt(updatedAt);
+		repository.save(document);
+
+		assertTrue(repository.markDeleted(document.getId()));
+		assertTrue(!repository.markDeleted(document.getId()));
+
+		Document kept = repository.findById(document.getId()).orElseThrow();
+		assertNotNull(kept.getDeletedAt());
+		assertEquals("UPLOADED", kept.getStatus());
+		assertEquals(updatedAt, kept.getUpdatedAt());
+		assertEquals(0L, repository.countActive());
+	}
+
+	@Test
+	void conditionalStateTransitionsRequireActiveDocumentAndExpectedStatus() {
+		Document document = document("documents/uuid-cond/report.pdf");
+		repository.save(document);
+
+		assertTrue(repository.markConverted(document.getId(), "converted/1/report.md"));
+		Document converted = repository.findById(document.getId()).orElseThrow();
+		assertEquals("CONVERTED", converted.getStatus());
+		assertEquals("converted/1/report.md", converted.getConvertedObjectKey());
+		assertFalse(repository.markConverted(document.getId(), "converted/1/other.md"));
+
+		assertTrue(repository.markChunked(document.getId()));
+		assertEquals("CHUNKED", repository.findById(document.getId()).orElseThrow().getStatus());
+		assertFalse(repository.markChunked(document.getId()));
+
+		assertTrue(repository.markVectorStored(document.getId()));
+		assertEquals("VECTOR_STORED", repository.findById(document.getId()).orElseThrow().getStatus());
+		assertFalse(repository.markVectorStored(document.getId()));
+
+		Document deleted = document("documents/uuid-deleted-cond/report.pdf");
+		repository.save(deleted);
+		assertTrue(repository.markDeleted(deleted.getId()));
+		assertFalse(repository.markConverted(deleted.getId(), "converted/x/report.md"));
+		assertFalse(repository.markChunked(deleted.getId()));
+		assertFalse(repository.markVectorStored(deleted.getId()));
 	}
 
 	@Test

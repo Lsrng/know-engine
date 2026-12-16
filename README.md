@@ -53,7 +53,7 @@ know-engine/
     │   └── resources/
     │       ├── application.yaml       # 本地配置，不提交
     │       ├── application.example.yaml
-    │       └── static/index.html      # 问答与上传验收页面
+    │       └── static/index.html      # 文档管理页面（上传、列表与删除）
     └── test/
         └── java/cn/gzhu/know/         # 单元测试与基于 H2 的链路测试
 ```
@@ -142,7 +142,7 @@ mysql -h "$MYSQL_HOST" -P "$MYSQL_PORT" -u "$MYSQL_USER" -p < sql/schema.sql
 mvn spring-boot:run
 ```
 
-启动后浏览器打开 `http://localhost:8080/` 使用验收页面，或直接调用上面的 API。Elasticsearch 索引在启动时幂等初始化；MinIO bucket 在启动时检查并幂等创建。若外部依赖暂不可用，应用仍可启动，失败会记录日志。
+启动后浏览器打开 `http://localhost:8080/` 使用文档管理页面（上传、列表与删除），或直接调用上面的 API。Elasticsearch 索引在启动时幂等初始化；MinIO bucket 在启动时检查并幂等创建。若外部依赖暂不可用，应用仍可启动，失败会记录日志。
 
 打包后运行：
 

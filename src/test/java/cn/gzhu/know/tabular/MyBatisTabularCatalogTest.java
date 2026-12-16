@@ -38,6 +38,8 @@ class MyBatisTabularCatalogTest {
 				+ "column_key VARCHAR(16), column_index INT, original_name VARCHAR(255), inferred_type VARCHAR(16), "
 				+ "unit VARCHAR(32), format_string VARCHAR(128), format_available BOOLEAN, "
 				+ "sample_values VARCHAR(512), created_at TIMESTAMP)");
+		jdbcTemplate.execute("CREATE TABLE document (id BIGINT PRIMARY KEY, deleted_at TIMESTAMP NULL)");
+		jdbcTemplate.update("INSERT INTO document (id, deleted_at) VALUES (10, NULL)");
 
 		jdbcTemplate.update("INSERT INTO excel_sheet (document_id, sheet_index, sheet_name, table_name, status, "
 				+ "row_count, column_count, header_row_no, evidence, created_at) VALUES "
@@ -66,6 +68,24 @@ class MyBatisTabularCatalogTest {
 
 		catalog = new MyBatisTabularCatalog(new SqlSessionTemplate(factory).getMapper(ExcelSheetMapper.class),
 				new SqlSessionTemplate(factory).getMapper(ExcelColumnMapper.class));
+	}
+
+	@Test
+	void excludesReadySheetsOfDeletedDocuments() {
+		jdbcTemplate.update("INSERT INTO document (id, deleted_at) VALUES (12, CURRENT_TIMESTAMP)");
+		jdbcTemplate.update("INSERT INTO excel_sheet (document_id, sheet_index, sheet_name, table_name, status, "
+				+ "row_count, column_count, header_row_no, evidence, created_at) VALUES "
+				+ "(12, 0, '已删', 'x12s0', 'READY', 1, 1, 1, 'ok', CURRENT_TIMESTAMP)");
+		Long deletedSheetId = jdbcTemplate.queryForObject(
+				"SELECT id FROM excel_sheet WHERE document_id = 12", Long.class);
+		jdbcTemplate.update("INSERT INTO excel_column (sheet_id, column_key, column_index, original_name, "
+				+ "inferred_type, unit, format_string, format_available, sample_values, created_at) VALUES "
+				+ "(?, 'c1', 0, '商品', 'TEXT', NULL, NULL, FALSE, '螺丝', CURRENT_TIMESTAMP)", deletedSheetId);
+
+		List<TabularTable> tables = catalog.readyTables();
+
+		assertEquals(1, tables.size());
+		assertEquals(10L, tables.get(0).documentId());
 	}
 
 	@Test

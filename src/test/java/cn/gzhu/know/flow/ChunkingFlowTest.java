@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import cn.gzhu.know.chunk.async.AsyncChunkingTaskDispatcher;
+import cn.gzhu.know.chunk.event.DocumentChunkedEvent;
 import cn.gzhu.know.chunk.model.ChunkDraft;
 import cn.gzhu.know.chunk.model.ChunkLevel;
 import cn.gzhu.know.chunk.store.ChunkStore;
@@ -29,8 +30,12 @@ import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.entity.DocumentStatus;
 import cn.gzhu.know.document.exception.ObjectStorageException;
 import cn.gzhu.know.document.repository.DocumentRepository;
+import cn.gzhu.know.document.service.DocumentDeleteService;
+import cn.gzhu.know.document.service.DocumentListService;
 import cn.gzhu.know.document.service.DocumentUploadService;
 import cn.gzhu.know.document.storage.ObjectStorage;
+import cn.gzhu.know.excel.ExcelSheetStore;
+import cn.gzhu.know.excel.SheetTableGateway;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,6 +46,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,7 +58,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(DocumentController.class)
-@Import({DocumentUploadService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
+@RecordApplicationEvents
+@Import({DocumentUploadService.class, DocumentListService.class, AsyncConversionTaskDispatcher.class, ConversionService.class,
 		ChunkingTrigger.class, AsyncChunkingTaskDispatcher.class, ChunkingService.class, MarkdownChunkSplitter.class,
 		ChunkingFlowTest.Boundaries.class})
 class ChunkingFlowTest {
@@ -79,6 +88,18 @@ class ChunkingFlowTest {
 	@Autowired
 	private ChunkingService chunkingService;
 
+	@Autowired
+	private ApplicationEvents events;
+
+	@MockitoBean
+	private DocumentDeleteService documentDeleteService;
+
+	@MockitoBean
+	private ExcelSheetStore excelSheetStore;
+
+	@MockitoBean
+	private SheetTableGateway sheetTableGateway;
+
 	@BeforeEach
 	void resetBoundaries() {
 		storage.reset();
@@ -86,6 +107,45 @@ class ChunkingFlowTest {
 		converter.reset();
 		excelConverter.reset();
 		chunkStore.reset();
+	}
+
+	@Test
+	void deletedDocumentSkipsChunking() {
+		Document document = new Document();
+		document.setId(1L);
+		document.setStatus(DocumentStatus.CONVERTED.name());
+		document.setConvertedObjectKey("converted/1/notes.md");
+		document.setDeletedAt(LocalDateTime.now());
+		repository.documents.put(1L, document);
+
+		chunkingService.chunk(1L);
+
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertTrue(chunkStore.chunks.isEmpty());
+		assertEquals(0, events.stream(DocumentChunkedEvent.class)
+			.filter(event -> event.documentId() == 1L)
+			.count());
+	}
+
+	@Test
+	void inProgressDeletionAbortsChunkingWithoutChunksOrEvent() {
+		Document document = new Document();
+		document.setId(1L);
+		document.setStatus(DocumentStatus.CONVERTED.name());
+		document.setConvertedObjectKey("converted/1/notes.md");
+		document.setUpdatedAt(LocalDateTime.now());
+		repository.documents.put(1L, document);
+		storage.objects.put("converted/1/notes.md", "# 笔记\n正文".getBytes(StandardCharsets.UTF_8));
+		chunkStore.beforeReplace = () -> repository.markDeleted(1L);
+
+		chunkingService.chunk(1L);
+
+		assertEquals(DocumentStatus.CONVERTED.name(), document.getStatus());
+		assertTrue(document.getDeletedAt() != null);
+		assertTrue(chunkStore.chunks.isEmpty());
+		assertEquals(0, events.stream(DocumentChunkedEvent.class)
+			.filter(event -> event.documentId() == 1L)
+			.count());
 	}
 
 	@Test
@@ -259,6 +319,11 @@ class ChunkingFlowTest {
 		public void delete(String bucket, String key) {
 			objects.remove(key);
 		}
+		@Override
+		public void deleteByPrefix(String bucket, String prefix) {
+			objects.keySet().removeIf(key -> key.startsWith(prefix));
+		}
+
 
 		void reset() {
 			objects.clear();
@@ -295,6 +360,70 @@ class ChunkingFlowTest {
 		public void deleteByObjectKey(String objectKey) {
 			documents.values().removeIf(document -> objectKey.equals(document.getObjectKey()));
 		}
+
+		@Override
+		public boolean markDeleted(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null) {
+				return false;
+			}
+			document.setDeletedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markConverted(long id, String convertedObjectKey) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"UPLOADED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setConvertedObjectKey(convertedObjectKey);
+			document.setStatus("CONVERTED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markChunked(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CONVERTED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("CHUNKED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+
+		@Override
+		public boolean markVectorStored(long id) {
+			Document document = documents.get(id);
+			if (document == null || document.getDeletedAt() != null
+					|| !"CHUNKED".equals(document.getStatus())) {
+				return false;
+			}
+			document.setStatus("VECTOR_STORED");
+			document.setUpdatedAt(java.time.LocalDateTime.now());
+			return true;
+		}
+		@Override
+		public java.util.List<Document> findActive(long offset, int size) {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.sorted((left, right) -> Long.compare(right.getId(), left.getId()))
+				.skip(offset)
+				.limit(size)
+				.toList();
+		}
+
+		@Override
+		public long countActive() {
+			return documents.values().stream()
+				.filter(document -> document.getDeletedAt() == null)
+				.count();
+		}
+
 
 		void reset() {
 			documents.clear();
@@ -338,21 +467,25 @@ class ChunkingFlowTest {
 		final Map<Long, List<ChunkDraft>> chunks = new LinkedHashMap<>();
 		final FakeDocumentRepository documents;
 		RuntimeException failure;
+		Runnable beforeReplace;
 
 		FakeChunkStore(FakeDocumentRepository documents) {
 			this.documents = documents;
 		}
 
 		@Override
-		public void replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
+		public boolean replaceAndMarkChunked(long documentId, List<ChunkDraft> drafts) {
 			if (failure != null) {
 				throw failure;
 			}
+			if (beforeReplace != null) {
+				beforeReplace.run();
+			}
+			if (!documents.markChunked(documentId)) {
+				return false;
+			}
 			chunks.put(documentId, drafts);
-			Document document = documents.documents.get(documentId);
-			document.setStatus(DocumentStatus.CHUNKED.name());
-			document.setUpdatedAt(LocalDateTime.now());
-			documents.update(document);
+			return true;
 		}
 
 		@Override
@@ -360,9 +493,15 @@ class ChunkingFlowTest {
 			return List.of();
 		}
 
+		@Override
+		public void deleteByDocument(long documentId) {
+			chunks.remove(documentId);
+		}
+
 		void reset() {
 			chunks.clear();
 			failure = null;
+			beforeReplace = null;
 		}
 	}
 }

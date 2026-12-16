@@ -309,6 +309,11 @@ class ExcelSheetIngestorTest {
 			this.calls++;
 		}
 
+		@Override
+		public void deleteByDocument(long documentId) {
+			this.sheets = List.of();
+		}
+
 	}
 
 }

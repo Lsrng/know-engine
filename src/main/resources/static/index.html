@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f8fafc">
-    <title>知识问答 · 骨架验收</title>
+    <meta name="theme-color" content="#f5f3ff">
+    <title>文档管理 · know-engine</title>
     <style>
         :root {
             color-scheme: light;
@@ -13,21 +13,24 @@
             --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
                 "Liberation Mono", monospace;
 
-            --bg: #f8fafc;
+            --bg: #f5f3ff;
             --surface: #ffffff;
-            --surface-subtle: #f1f5f9;
-            --border: #e2e8f0;
-            --border-strong: #cbd5e1;
+            --surface-subtle: #eef2ff;
+            --border: #e0e7ff;
+            --border-strong: #c7d2fe;
 
-            --fg: #1e293b;
+            --fg: #1e1b4b;
             --fg-muted: #475569;
+            --fg-subtle: #64748b;
 
-            --accent: #2563eb;
-            --accent-hover: #1d4ed8;
-            --accent-soft: #eff4ff;
-            --accent-border: #d8e3fb;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --primary-soft: #eef2ff;
+            --primary-border: #c7d2fe;
+            --on-primary: #ffffff;
 
             --danger: #dc2626;
+            --danger-hover: #b91c1c;
             --danger-bg: #fef2f2;
             --danger-border: #fecaca;
 
@@ -35,9 +38,12 @@
             --success-bg: #ecfdf5;
             --success-border: #a7f3d0;
 
-            --ring: #2563eb;
-            --radius-lg: 14px;
+            --ring: #4f46e5;
+            --radius-lg: 16px;
             --radius-md: 10px;
+            --radius-sm: 8px;
+            --shadow-sm: 0 1px 2px rgba(30, 27, 75, 0.05);
+            --shadow-md: 0 1px 2px rgba(30, 27, 75, 0.04), 0 12px 32px -20px rgba(30, 27, 75, 0.28);
         }
 
         *,
@@ -58,12 +64,22 @@
             margin: 0;
             min-height: 100vh;
             background:
-                radial-gradient(900px 420px at 50% -240px, #e9f0fe 0%, rgba(233, 240, 254, 0) 70%),
+                radial-gradient(900px 420px at 50% -240px, #e9e6ff 0%, rgba(233, 230, 255, 0) 70%),
                 var(--bg);
             color: var(--fg);
             font-family: var(--font-sans);
-            font-size: 16px;
-            line-height: 1.6;
+            font-size: 15px;
+            line-height: 1.55;
+        }
+
+        button,
+        select,
+        input {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
         }
 
         .sr-only {
@@ -78,10 +94,30 @@
             border: 0;
         }
 
-        .page {
-            width: min(1080px, calc(100% - 32px));
-            margin: 48px auto 64px;
+        .icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
         }
+
+        .icon svg {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .mono {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .page {
+            width: min(1180px, calc(100% - 32px));
+            margin: 32px auto 64px;
+        }
+
+        /* ---------- header ---------- */
 
         .page-head {
             display: flex;
@@ -89,13 +125,13 @@
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            margin-bottom: 28px;
+            margin-bottom: 20px;
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
             min-width: 0;
         }
 
@@ -103,153 +139,54 @@
             display: grid;
             place-items: center;
             flex: none;
-            width: 46px;
-            height: 46px;
-            color: var(--accent);
-            background: var(--accent-soft);
-            border: 1px solid var(--accent-border);
+            width: 44px;
+            height: 44px;
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
             border-radius: 13px;
         }
 
         h1 {
             margin: 0;
-            font-size: 24px;
+            font-size: 22px;
             line-height: 1.3;
             letter-spacing: -0.01em;
         }
 
         .page-sub {
-            margin: 4px 0 0;
-            font-size: 14px;
+            margin: 3px 0 0;
+            font-size: 13.5px;
             color: var(--fg-muted);
         }
 
-        .tag {
-            flex: none;
-            padding: 4px 10px;
-            font-size: 12.5px;
-            font-weight: 600;
-            color: #1d4ed8;
-            background: var(--accent-soft);
-            border: 1px solid var(--accent-border);
+        .head-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .total-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 7px 12px;
+            font-size: 13px;
+            color: var(--fg-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
             border-radius: 999px;
             white-space: nowrap;
         }
 
-        .workspace {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 20px;
-        }
-
-        @media (min-width: 960px) {
-            .workspace {
-                grid-template-columns: minmax(0, 1fr) 360px;
-                align-items: start;
-            }
-        }
-
-        .panel {
-            padding: 22px;
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px -20px rgba(15, 23, 42, 0.25);
-        }
-
-        .panel-head {
-            display: flex;
-            align-items: baseline;
-            justify-content: space-between;
-            gap: 12px;
-            margin-bottom: 16px;
-        }
-
-        .panel-head h2 {
-            margin: 0;
-            font-size: 16px;
-            line-height: 1.4;
-        }
-
-        .endpoint {
-            flex: none;
-            padding: 2px 6px;
-            font-family: var(--font-mono);
-            font-size: 12px;
-            color: var(--fg-muted);
-            background: var(--surface-subtle);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            white-space: nowrap;
-        }
-
-        .field-label {
-            display: block;
-            margin-bottom: 8px;
-            font-size: 14px;
+        .total-pill strong {
+            color: var(--fg);
             font-weight: 600;
+            font-variant-numeric: tabular-nums;
         }
 
-        textarea {
-            width: 100%;
-            min-height: 120px;
-            padding: 12px 14px;
-            font: inherit;
-            line-height: 1.6;
-            color: inherit;
-            background: var(--surface);
-            border: 1px solid var(--border-strong);
-            border-radius: var(--radius-md);
-            resize: vertical;
-            transition: border-color 0.16s ease, box-shadow 0.16s ease;
-        }
-
-        textarea::placeholder {
-            color: #5b6879;
-        }
-
-        textarea:hover {
-            border-color: #a9b7c9;
-        }
-
-        textarea:focus-visible {
-            outline: 2px solid var(--ring);
-            outline-offset: 1px;
-            border-color: var(--ring);
-        }
-
-        textarea[aria-invalid="true"] {
-            border-color: var(--danger);
-            box-shadow: 0 0 0 1px var(--danger);
-        }
-
-        .hint {
-            margin: 8px 0 0;
-            font-size: 13px;
-            color: var(--fg-muted);
-        }
-
-        .field-error {
-            display: flex;
-            align-items: flex-start;
-            gap: 6px;
-            margin: 8px 0 0;
-            font-size: 13px;
-            font-weight: 500;
-            color: var(--danger);
-        }
-
-        .field-error svg {
-            flex: none;
-            margin-top: 2px;
-        }
-
-        .actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            margin-top: 16px;
-        }
+        /* ---------- buttons ---------- */
 
         .btn {
             display: inline-flex;
@@ -257,19 +194,23 @@
             justify-content: center;
             gap: 8px;
             min-height: 44px;
-            padding: 0 18px;
-            font: inherit;
-            font-size: 14.5px;
+            padding: 0 16px;
+            font-size: 14px;
             font-weight: 600;
             line-height: 1;
+            color: var(--fg);
+            background: var(--surface);
             border: 1px solid transparent;
             border-radius: var(--radius-md);
-            cursor: pointer;
+            white-space: nowrap;
             transition: background-color 0.16s ease, border-color 0.16s ease,
                 color 0.16s ease, box-shadow 0.16s ease;
         }
 
-        .btn:focus-visible {
+        .btn:focus-visible,
+        .page-btn:focus-visible,
+        .icon-btn:focus-visible,
+        .select:focus-visible {
             outline: 2px solid var(--ring);
             outline-offset: 2px;
         }
@@ -279,16 +220,19 @@
         }
 
         .btn-primary {
-            color: #ffffff;
-            background: var(--accent);
+            color: var(--on-primary);
+            background: var(--primary);
+            border-color: var(--primary);
         }
 
         .btn-primary:hover:not(:disabled) {
-            background: var(--accent-hover);
+            background: var(--primary-hover);
+            border-color: var(--primary-hover);
         }
 
         .btn-primary:disabled {
-            background: #a8c0f0;
+            background: #a5b4fc;
+            border-color: #a5b4fc;
         }
 
         .btn-secondary {
@@ -304,109 +248,189 @@
         .btn-secondary:disabled {
             color: #94a3b8;
             background: var(--surface-subtle);
-        }
-
-        .btn-ghost {
-            color: var(--fg-muted);
-            background: transparent;
             border-color: var(--border);
         }
 
-        .btn-ghost:hover:not(:disabled) {
-            color: var(--fg);
+        .btn-danger {
+            color: #ffffff;
+            background: var(--danger);
+            border-color: var(--danger);
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: var(--danger-hover);
+            border-color: var(--danger-hover);
+        }
+
+        .btn-danger:disabled {
+            background: #fca5a5;
+            border-color: #fca5a5;
+        }
+
+        .btn-danger-ghost {
+            color: var(--danger);
+            background: var(--surface);
+            border-color: var(--danger-border);
+        }
+
+        .btn-danger-ghost:hover:not(:disabled) {
+            background: var(--danger-bg);
+            border-color: #fca5a5;
+        }
+
+        .btn-danger-ghost:disabled {
+            color: #fca5a5;
             background: var(--surface-subtle);
+            border-color: var(--border);
         }
 
         .btn-sm {
             min-height: 36px;
             padding: 0 12px;
             font-size: 13px;
+            border-radius: var(--radius-sm);
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            color: var(--fg-muted);
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+
+        .icon-btn:hover:not(:disabled) {
+            color: var(--fg);
+            background: var(--surface-subtle);
+        }
+
+        .icon-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
         }
 
         @media (pointer: coarse) {
-            .btn-sm {
+            .btn-sm,
+            .icon-btn {
                 min-height: 44px;
+            }
+
+            .icon-btn {
+                width: 44px;
+                height: 44px;
             }
         }
 
-        .btn svg {
-            flex: none;
+        /* ---------- retry banner ---------- */
+
+        .retry-banner {
+            margin-bottom: 16px;
+            padding: 12px 14px;
+            color: #991b1b;
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            border-radius: 12px;
         }
 
-        .output-head {
+        .retry-banner-head {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            margin: 22px 0 10px;
+            gap: 10px;
         }
 
-        .output-head h3 {
-            margin: 0;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--fg-muted);
-        }
-
-        .output {
-            min-height: 132px;
-            padding: 16px;
-            font-size: 16px;
-            line-height: 1.75;
-            word-break: break-word;
-            overflow-wrap: anywhere;
-            background: var(--surface-subtle);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            transition: background-color 0.16s ease, border-color 0.16s ease;
-        }
-
-        .output.is-error {
-            background: var(--danger-bg);
-            border-color: var(--danger-border);
-        }
-
-        .placeholder {
-            margin: 0;
-            font-size: 14.5px;
-            color: var(--fg-muted);
-        }
-
-        .answer-text {
-            margin: 0;
-            white-space: pre-wrap;
-        }
-
-        .error-text {
-            margin: 0;
-            font-weight: 500;
-            color: var(--danger);
-        }
-
-        .loading {
+        .retry-banner-title {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             margin: 0;
-            font-size: 14.5px;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .retry-banner .icon-btn {
+            color: #991b1b;
+        }
+
+        .retry-banner .icon-btn:hover:not(:disabled) {
+            color: #7f1d1d;
+            background: rgba(220, 38, 38, 0.08);
+        }
+
+        .retry-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .retry-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: 10px;
+            border-top: 1px solid var(--danger-border);
+        }
+
+        .retry-text {
+            min-width: 0;
+            flex: 1 1 260px;
+        }
+
+        .retry-title {
+            margin: 0;
+            font-size: 13.5px;
+            font-weight: 600;
+            word-break: break-word;
+        }
+
+        .retry-detail {
+            margin: 2px 0 0;
+            font-size: 13px;
+            color: #7f1d1d;
+        }
+
+        /* ---------- panels ---------- */
+
+        .panel {
+            margin-bottom: 20px;
+            padding: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-md);
+        }
+
+        .panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px 12px;
+            margin-bottom: 14px;
+        }
+
+        .panel-head h2 {
+            margin: 0;
+            font-size: 16px;
+            line-height: 1.4;
+        }
+
+        .panel-sub {
+            margin: 3px 0 0;
+            font-size: 13px;
             color: var(--fg-muted);
         }
 
-        .spinner {
-            flex: none;
-            width: 16px;
-            height: 16px;
-            border: 2px solid currentColor;
-            border-right-color: transparent;
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-
-        @keyframes spin {
-            to {
-                transform: rotate(360deg);
-            }
-        }
+        /* ---------- upload ---------- */
 
         .dropzone {
             position: relative;
@@ -417,8 +441,8 @@
         }
 
         .dropzone:hover {
-            background: #edf2f8;
-            border-color: #9aa9bc;
+            background: #e8ecff;
+            border-color: #a5b4fc;
         }
 
         .dropzone:focus-within {
@@ -427,28 +451,49 @@
         }
 
         .dropzone.is-dragover {
-            background: var(--accent-soft);
-            border-color: var(--accent);
+            background: var(--primary-soft);
+            border-color: var(--primary);
         }
 
         .dropzone.is-filled {
-            background: #f7faff;
+            background: #f7f8ff;
             border-style: solid;
-            border-color: var(--accent-border);
+            border-color: var(--primary-border);
+        }
+
+        .dropzone.is-disabled {
+            opacity: 0.7;
+        }
+
+        .dropzone.is-disabled .dropzone-label {
+            cursor: not-allowed;
         }
 
         .dropzone-label {
             display: flex;
-            flex-direction: column;
             align-items: center;
-            gap: 6px;
-            padding: 26px 18px;
-            text-align: center;
+            gap: 14px;
+            padding: 20px 18px;
             cursor: pointer;
         }
 
         .dz-icon {
-            color: var(--accent);
+            display: grid;
+            place-items: center;
+            flex: none;
+            width: 44px;
+            height: 44px;
+            color: var(--primary);
+            background: var(--surface);
+            border: 1px solid var(--primary-border);
+            border-radius: 12px;
+        }
+
+        .dz-text {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            min-width: 0;
         }
 
         .dz-title {
@@ -467,20 +512,20 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            margin: 10px 0 0;
+            margin-top: 10px;
             padding: 8px 10px;
             font-size: 13px;
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: var(--radius-sm);
         }
 
-        .file-chip svg {
-            flex: none;
+        .file-chip > .icon {
             color: var(--fg-muted);
         }
 
         .file-name {
+            flex: 1 1 auto;
             min-width: 0;
             overflow: hidden;
             font-weight: 600;
@@ -490,10 +535,22 @@
 
         .file-size {
             flex: none;
-            margin-left: auto;
-            font-size: 12.5px;
             color: var(--fg-muted);
             font-variant-numeric: tabular-nums;
+        }
+
+        .field-error {
+            display: flex;
+            align-items: flex-start;
+            gap: 6px;
+            margin: 10px 0 0;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--danger);
+        }
+
+        .field-error .icon {
+            margin-top: 2px;
         }
 
         .progress {
@@ -503,14 +560,14 @@
         .progress-track {
             height: 6px;
             overflow: hidden;
-            background: #e4eaf2;
+            background: #e4e7ff;
             border-radius: 999px;
         }
 
         .progress-bar {
             width: 0;
             height: 100%;
-            background: var(--accent);
+            background: var(--primary);
             border-radius: 999px;
             transition: width 0.18s ease;
         }
@@ -522,81 +579,595 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .upload-submit {
-            width: 100%;
+        .upload-actions {
+            display: flex;
+            justify-content: flex-end;
             margin-top: 14px;
         }
 
-        .result-meta {
-            display: grid;
-            gap: 10px;
-        }
+        /* ---------- list states ---------- */
 
-        .meta-row {
+        .state-box {
             display: flex;
-            flex-wrap: wrap;
+            flex-direction: column;
             align-items: center;
-            gap: 4px 12px;
-            font-size: 14px;
-        }
-
-        .meta-key {
-            min-width: 64px;
-            font-size: 13px;
+            gap: 10px;
+            padding: 40px 16px;
+            text-align: center;
             color: var(--fg-muted);
         }
 
-        .meta-val {
-            font-weight: 600;
+        .state-box p {
+            margin: 0;
+            font-size: 14px;
         }
 
-        .mono {
-            font-family: var(--font-mono);
-            font-weight: 500;
+        .state-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 52px;
+            height: 52px;
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            border-radius: 14px;
+        }
+
+        .state-error .state-icon {
+            color: var(--danger);
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+        }
+
+        .state-title {
+            font-size: 15px !important;
+            font-weight: 600;
+            color: var(--fg);
+        }
+
+        .spinner {
+            display: inline-block;
+            flex: none;
+            width: 16px;
+            height: 16px;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .btn.is-busy .btn-icon,
+        .is-busy .refresh-icon {
+            animation: spin 0.8s linear infinite;
+        }
+
+        /* ---------- table ---------- */
+
+        .table-wrap {
+            width: 100%;
+        }
+
+        .doc-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .doc-table th {
+            padding: 10px 12px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--fg-muted);
+            text-align: left;
+            white-space: nowrap;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .doc-table td {
+            padding: 12px;
+            vertical-align: middle;
+            border-bottom: 1px solid #eef2ff;
+        }
+
+        .doc-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .doc-table tbody tr {
+            transition: background-color 0.16s ease;
+        }
+
+        .doc-table tbody tr:hover {
+            background: #fafaff;
+        }
+
+        .doc-table tbody tr.row-new {
+            animation: row-flash 2.6s ease-out;
+        }
+
+        @keyframes row-flash {
+            from {
+                background: #e0e7ff;
+            }
+
+            to {
+                background: transparent;
+            }
+        }
+
+        .col-size,
+        .col-time {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .col-size {
+            color: var(--fg-muted);
+        }
+
+        .col-time {
+            color: var(--fg-muted);
+            font-size: 13px;
+        }
+
+        .col-actions {
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        .doc-cell {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .ext-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: none;
+            width: 40px;
+            height: 40px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: var(--primary);
+            background: var(--primary-soft);
+            border: 1px solid var(--primary-border);
+            border-radius: 10px;
+        }
+
+        .doc-meta {
+            min-width: 0;
+        }
+
+        .doc-name {
+            overflow: hidden;
+            font-weight: 600;
+            color: var(--fg);
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .doc-sub {
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--fg-subtle);
         }
 
         .status-badge {
             display: inline-flex;
             align-items: center;
-            padding: 3px 8px;
-            font-family: var(--font-mono);
-            font-size: 12px;
+            gap: 6px;
+            padding: 3px 9px;
+            font-size: 12.5px;
             font-weight: 600;
-            color: var(--success);
-            background: var(--success-bg);
-            border: 1px solid var(--success-border);
-            border-radius: 6px;
+            border: 1px solid transparent;
+            border-radius: 999px;
+            white-space: nowrap;
         }
 
-        .status-note {
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            background: currentColor;
+            border-radius: 50%;
+        }
+
+        .status-init {
+            color: #475569;
+            background: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+
+        .status-uploaded {
+            color: #3730a3;
+            background: #eef2ff;
+            border-color: #c7d2fe;
+        }
+
+        .status-converted {
+            color: #0e7490;
+            background: #ecfeff;
+            border-color: #a5f3fc;
+        }
+
+        .status-chunked {
+            color: #b45309;
+            background: #fffbeb;
+            border-color: #fde68a;
+        }
+
+        .status-vector {
+            color: #047857;
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+        }
+
+        .status-unknown {
+            color: #475569;
+            background: #f8fafc;
+            border-color: #cbd5e1;
+        }
+
+        /* ---------- pagination ---------- */
+
+        .pagination {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border);
+        }
+
+        .pagination-info {
+            margin: 0;
             font-size: 13px;
-            font-weight: 400;
+            color: var(--fg-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .pagination-controls {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .page-size-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13px;
+            color: var(--fg-muted);
+            white-space: nowrap;
+        }
+
+        .select {
+            min-height: 36px;
+            padding: 0 8px;
+            font-size: 13px;
+            color: var(--fg);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+        }
+
+        @media (pointer: coarse) {
+            .select {
+                min-height: 44px;
+            }
+        }
+
+        .pager {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .page-numbers {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            height: 36px;
+            padding: 0 10px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--fg-muted);
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: var(--radius-sm);
+            font-variant-numeric: tabular-nums;
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+
+        .page-btn:hover:not(:disabled):not(.is-current) {
+            color: var(--fg);
+            background: var(--surface-subtle);
+        }
+
+        .page-btn.is-current {
+            color: var(--on-primary);
+            background: var(--primary);
+            border-color: var(--primary);
+            font-weight: 600;
+            cursor: default;
+        }
+
+        .page-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.45;
+        }
+
+        .page-ellipsis {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 24px;
+            height: 36px;
+            font-size: 13px;
+            color: var(--fg-subtle);
+        }
+
+        @media (pointer: coarse) {
+            .page-btn {
+                min-width: 44px;
+                height: 44px;
+            }
+        }
+
+        /* ---------- dialog ---------- */
+
+        .dialog {
+            width: min(440px, calc(100vw - 32px));
+            padding: 0;
+            color: var(--fg);
+            background: var(--surface);
+            border: none;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 24px 64px -24px rgba(30, 27, 75, 0.45);
+        }
+
+        .dialog::backdrop {
+            background: rgba(30, 27, 75, 0.45);
+        }
+
+        .dialog-body {
+            padding: 22px;
+        }
+
+        .dialog-icon {
+            display: grid;
+            place-items: center;
+            width: 40px;
+            height: 40px;
+            margin-bottom: 12px;
+            color: var(--danger);
+            background: var(--danger-bg);
+            border: 1px solid var(--danger-border);
+            border-radius: 12px;
+        }
+
+        .dialog h2 {
+            margin: 0 0 6px;
+            font-size: 17px;
+            line-height: 1.4;
+        }
+
+        .dialog-desc {
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.65;
             color: var(--fg-muted);
         }
 
-        .pipeline-note {
-            margin: 16px 0 0;
-            padding: 10px 12px;
+        .dialog-doc {
+            margin: 12px 0 0;
+            padding: 8px 10px;
             font-size: 13px;
-            line-height: 1.6;
-            color: var(--fg-muted);
             background: var(--surface-subtle);
             border: 1px solid var(--border);
-            border-radius: 8px;
+            border-radius: var(--radius-sm);
+            word-break: break-word;
+        }
+
+        .dialog-doc-name {
+            display: block;
+            font-weight: 600;
+            color: var(--fg);
+        }
+
+        .dialog-doc-id {
+            display: block;
+            margin-top: 2px;
+            font-size: 12.5px;
+            color: var(--fg-muted);
+        }
+
+        .dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        /* ---------- toast ---------- */
+
+        .toast-region {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: min(360px, calc(100vw - 32px));
+            pointer-events: none;
+        }
+
+        .toast {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 10px 12px;
+            font-size: 13.5px;
+            line-height: 1.5;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-md);
+            pointer-events: auto;
+            animation: toast-in 0.2s ease-out;
+        }
+
+        .toast .icon {
+            margin-top: 2px;
+        }
+
+        .toast.is-success {
+            color: #065f46;
+            background: var(--success-bg);
+            border-color: var(--success-border);
+        }
+
+        .toast.is-error {
+            color: #991b1b;
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+        }
+
+        .toast.is-info {
+            color: #3730a3;
+            background: var(--primary-soft);
+            border-color: var(--primary-border);
+        }
+
+        @keyframes toast-in {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* ---------- responsive ---------- */
+
+        @media (max-width: 820px) {
+            .doc-table thead {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip: rect(0 0 0 0);
+                white-space: nowrap;
+            }
+
+            .doc-table,
+            .doc-table tbody,
+            .doc-table tr,
+            .doc-table td {
+                display: block;
+                width: 100%;
+            }
+
+            .doc-table tr {
+                margin-bottom: 10px;
+                padding: 12px;
+                border: 1px solid var(--border);
+                border-radius: 12px;
+            }
+
+            .doc-table tr:last-child {
+                margin-bottom: 0;
+            }
+
+            .doc-table td {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding: 4px 0;
+                border-bottom: none;
+            }
+
+            .doc-table td::before {
+                content: attr(data-label);
+                flex: none;
+                font-size: 12.5px;
+                color: var(--fg-muted);
+            }
+
+            .doc-table td.col-doc {
+                display: block;
+                padding-bottom: 8px;
+            }
+
+            .doc-table td.col-doc::before {
+                display: none;
+            }
+
+            .doc-table td.col-actions {
+                margin-top: 8px;
+            }
+
+            .doc-table td.col-actions::before {
+                display: none;
+            }
+
+            .doc-table td.col-actions .btn {
+                width: 100%;
+            }
+
+            .doc-name {
+                overflow: visible;
+                overflow-wrap: anywhere;
+                white-space: normal;
+            }
+
+            .pagination {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .pagination-controls {
+                justify-content: space-between;
+            }
         }
 
         @media (max-width: 560px) {
             .page {
                 width: calc(100% - 24px);
-                margin: 24px auto 40px;
+                margin: 20px auto 40px;
             }
 
             .panel {
-                padding: 18px;
+                padding: 16px;
             }
 
             h1 {
-                font-size: 21px;
+                font-size: 20px;
             }
 
             .brand-mark {
@@ -604,12 +1175,21 @@
                 height: 40px;
             }
 
-            .tag {
-                display: none;
+            .dropzone-label {
+                padding: 16px 14px;
             }
 
-            .actions .btn {
+            .upload-actions .btn {
                 width: 100%;
+            }
+
+            .dialog-actions .btn {
+                flex: 1 1 0;
+            }
+
+            .pagination-controls {
+                flex-wrap: wrap;
+                gap: 8px;
             }
         }
 
@@ -641,128 +1221,127 @@
                 </svg>
             </span>
             <div>
-                <h1>知识问答</h1>
-                <p class="page-sub">骨架验收页面：验证模型问答与文档上传两条链路。</p>
+                <h1>文档管理</h1>
+                <p class="page-sub">上传、查看并删除知识库文档，跟踪摄取进度。</p>
             </div>
         </div>
-        <span class="tag">骨架验收</span>
+        <div class="head-actions">
+            <span class="total-pill">共 <strong id="total-count">—</strong> 份文档</span>
+            <button id="refresh" class="btn btn-secondary btn-sm" type="button" aria-label="刷新文档列表">
+                <svg class="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                     aria-hidden="true" focusable="false">
+                    <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                    <path d="M21 3v6h-6"></path>
+                </svg>
+                <span id="refresh-label">刷新</span>
+            </button>
+        </div>
     </header>
 
-    <main class="workspace">
-        <noscript>
-            <p class="panel">该页面需要启用 JavaScript 才能调用问答与上传接口。</p>
-        </noscript>
+    <noscript>
+        <p class="panel">该页面需要启用 JavaScript 才能管理文档。</p>
+    </noscript>
 
-        <section class="panel" aria-labelledby="ask-title">
-            <div class="panel-head">
-                <h2 id="ask-title">提问</h2>
-                <code class="endpoint">POST /api/chat</code>
+    <div id="retry-banner" class="retry-banner" role="alert" hidden>
+        <div class="retry-banner-head">
+            <p class="retry-banner-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                     focusable="false">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                </svg>
+                删除清理未完成
+            </p>
+            <button id="retry-banner-close" class="icon-btn" type="button" aria-label="关闭清理提示">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                     focusable="false">
+                    <path d="M18 6 6 18"></path>
+                    <path d="m6 6 12 12"></path>
+                </svg>
+            </button>
+        </div>
+        <div id="retry-list" class="retry-list"></div>
+    </div>
+
+    <section id="upload-panel" class="panel" aria-labelledby="upload-title">
+        <div class="panel-head">
+            <div>
+                <h2 id="upload-title">上传文档</h2>
+                <p class="panel-sub">上传后自动进入转换、分块与向量存储流程。</p>
             </div>
+        </div>
 
-            <form id="ask-form" novalidate>
-                <label class="field-label" for="question">问题</label>
-                <textarea id="question" name="question" rows="4"
-                          placeholder="例如：LangChain4j 是什么？"
-                          aria-describedby="question-hint question-error"></textarea>
-                <p class="hint" id="question-hint">发送后由模型直接作答；按 Ctrl / ⌘ + Enter 快捷发送。</p>
-                <p class="field-error" id="question-error" role="alert" hidden>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true" focusable="false">
-                        <circle cx="12" cy="12" r="10"></circle>
-                        <path d="M12 8v4"></path>
-                        <path d="M12 16h.01"></path>
-                    </svg>
-                    <span id="question-error-text"></span>
-                </p>
-                <div class="actions">
-                    <button id="submit" class="btn btn-primary" type="submit">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                             aria-hidden="true" focusable="false">
-                            <path d="M22 2 11 13"></path>
-                            <path d="M22 2 15 22 11 13 2 9 22 2z"></path>
-                        </svg>
-                        <span id="submit-label">发送</span>
-                    </button>
-                </div>
-            </form>
-
-            <div class="output-head">
-                <h3>回答</h3>
-                <button id="copy" class="btn btn-ghost btn-sm" type="button" hidden>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true" focusable="false">
-                        <rect x="9" y="9" width="13" height="13" rx="2"></rect>
-                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                    <span id="copy-label">复制</span>
-                </button>
-            </div>
-            <div id="result" class="output" role="status" aria-live="polite" aria-atomic="true" aria-busy="false">
-                <p class="placeholder">尚未发送问题。</p>
-            </div>
-        </section>
-
-        <aside class="panel" aria-labelledby="upload-title">
-            <div class="panel-head">
-                <h2 id="upload-title">文档上传</h2>
-                <code class="endpoint">POST /api/documents</code>
-            </div>
-
-            <form id="upload-form" novalidate>
-                <div id="dropzone" class="dropzone">
-                    <input class="sr-only" id="document-file" name="file" type="file"
-                           accept=".pdf,.doc,.docx,.txt,.md,.xls,.xlsx"
-                           aria-label="选择要上传的文档"
-                           aria-describedby="upload-hint upload-error">
-                    <label class="dropzone-label" for="document-file">
-                        <svg class="dz-icon" width="28" height="28" viewBox="0 0 24 24" fill="none"
-                             stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
-                             stroke-linejoin="round" aria-hidden="true" focusable="false">
+        <form id="upload-form" novalidate>
+            <div id="dropzone" class="dropzone">
+                <input class="sr-only" id="document-file" name="file" type="file"
+                       accept=".pdf,.doc,.docx,.txt,.md,.xls,.xlsx"
+                       aria-label="选择要上传的文档"
+                       aria-describedby="upload-hint upload-error">
+                <label class="dropzone-label" for="document-file">
+                    <span class="dz-icon" aria-hidden="true">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+                             focusable="false">
                             <path d="M12 16V4"></path>
                             <path d="m6 10 6-6 6 6"></path>
                             <path d="M4 20h16"></path>
                         </svg>
+                    </span>
+                    <span class="dz-text">
                         <span class="dz-title" id="dz-title">选择文件或拖拽到此区域</span>
                         <span class="dz-meta" id="upload-hint">支持 PDF、Word、Excel、TXT、Markdown，单个文件不超过 50 MB</span>
-                    </label>
-                </div>
+                    </span>
+                </label>
+            </div>
 
-                <p class="file-chip" id="file-chip" hidden>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true" focusable="false">
+            <div class="file-chip" id="file-chip" hidden>
+                <span class="icon" style="width:14px;height:14px" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                         <path d="M14 2v6h6"></path>
                     </svg>
-                    <span class="file-name" id="file-name"></span>
-                    <span class="file-size" id="file-size"></span>
-                </p>
-
-                <p class="field-error" id="upload-error" role="alert" hidden>
+                </span>
+                <span class="file-name" id="file-name"></span>
+                <span class="file-size" id="file-size"></span>
+                <button id="file-remove" class="icon-btn" type="button" aria-label="移除已选文件">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true" focusable="false">
+                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                         focusable="false">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <p class="field-error" id="upload-error" role="alert" hidden>
+                <span class="icon" style="width:14px;height:14px" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
                         <circle cx="12" cy="12" r="10"></circle>
                         <path d="M12 8v4"></path>
                         <path d="M12 16h.01"></path>
                     </svg>
-                    <span id="upload-error-text"></span>
-                </p>
+                </span>
+                <span id="upload-error-text"></span>
+            </p>
 
-                <div class="progress" id="progress" hidden>
-                    <div class="progress-track" id="progress-track" role="progressbar"
-                         aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-                        <div class="progress-bar" id="progress-bar"></div>
-                    </div>
-                    <p class="progress-text" id="progress-text">正在上传…</p>
+            <div class="progress" id="progress" hidden>
+                <div class="progress-track" id="progress-track" role="progressbar"
+                     aria-label="上传进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="progress-bar" id="progress-bar"></div>
                 </div>
+                <p class="progress-text" id="progress-text">正在上传…</p>
+            </div>
 
-                <button id="upload" class="btn btn-secondary upload-submit" type="submit" disabled>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+            <div class="upload-actions">
+                <button id="upload" class="btn btn-primary" type="submit" disabled>
+                    <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                          aria-hidden="true" focusable="false">
                         <path d="M12 16V4"></path>
                         <path d="m6 10 6-6 6 6"></path>
@@ -770,69 +1349,224 @@
                     </svg>
                     <span id="upload-label">上传文档</span>
                 </button>
-            </form>
-
-            <div class="output-head">
-                <h3>上传结果</h3>
             </div>
-            <div id="upload-result" class="output" role="status" aria-live="polite" aria-atomic="true"
-                 aria-busy="false">
-                <p class="placeholder">尚未上传文档。</p>
-            </div>
+        </form>
+    </section>
 
-            <p class="pipeline-note">
-                上传成功后状态为 UPLOADED，随后按 CONVERTED → CHUNKED → VECTOR_STORED 推进。
-            </p>
-        </aside>
-    </main>
+    <section class="panel" aria-labelledby="list-title">
+        <div class="panel-head">
+            <div>
+                <h2 id="list-title">文档列表</h2>
+                <p class="panel-sub">按文档 ID 倒序，仅展示未删除文档。</p>
+            </div>
+        </div>
+
+        <div id="list-loading" class="state-box" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <p>正在加载文档…</p>
+        </div>
+
+        <div id="list-error" class="state-box state-error" role="alert" hidden>
+            <span class="state-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                </svg>
+            </span>
+            <p id="list-error-text"></p>
+            <button id="list-retry" class="btn btn-secondary btn-sm" type="button">重新加载</button>
+        </div>
+
+        <div id="list-empty" class="state-box" hidden>
+            <span class="state-icon" aria-hidden="true">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M22 12h-6l-2 3h-4l-2-3H2"></path>
+                    <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+                </svg>
+            </span>
+            <p class="state-title">还没有文档</p>
+            <p>上传第一份文档，开始构建知识库。</p>
+            <button id="empty-upload" class="btn btn-primary btn-sm" type="button">上传第一份文档</button>
+        </div>
+
+        <div id="table-wrap" class="table-wrap" hidden>
+            <table class="doc-table">
+                <thead>
+                <tr>
+                    <th scope="col">文档</th>
+                    <th scope="col" class="col-size">大小</th>
+                    <th scope="col">状态</th>
+                    <th scope="col" class="col-time">上传时间</th>
+                    <th scope="col" class="col-time">更新时间</th>
+                    <th scope="col" class="col-actions">操作</th>
+                </tr>
+                </thead>
+                <tbody id="doc-tbody"></tbody>
+            </table>
+        </div>
+
+        <nav id="pagination" class="pagination" aria-label="文档分页" hidden>
+            <p class="pagination-info" id="pagination-info"></p>
+            <div class="pagination-controls">
+                <label class="page-size-label" for="page-size">每页
+                    <select id="page-size" class="select">
+                        <option value="10">10 条</option>
+                        <option value="20" selected>20 条</option>
+                        <option value="50">50 条</option>
+                    </select>
+                </label>
+                <div class="pager" role="group" aria-label="页码">
+                    <button id="page-prev" class="page-btn" type="button" aria-label="上一页">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                             focusable="false">
+                            <path d="m15 18-6-6 6-6"></path>
+                        </svg>
+                    </button>
+                    <span id="page-numbers" class="page-numbers"></span>
+                    <button id="page-next" class="page-btn" type="button" aria-label="下一页">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                             focusable="false">
+                            <path d="m9 18 6-6-6-6"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </section>
 </div>
+
+<dialog id="delete-dialog" class="dialog" aria-labelledby="delete-dialog-title"
+        aria-describedby="delete-dialog-desc">
+    <div class="dialog-body">
+        <span class="dialog-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                 stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                <path d="M3 6h18"></path>
+                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+            </svg>
+        </span>
+        <h2 id="delete-dialog-title">删除文档</h2>
+        <p class="dialog-desc" id="delete-dialog-desc">删除后将清除该文档的原件、转换产物、分块、向量与结构化表数据，且不可恢复。</p>
+        <p class="dialog-doc">
+            <span class="dialog-doc-name" id="delete-doc-name"></span>
+            <span class="dialog-doc-id mono" id="delete-doc-id"></span>
+        </p>
+        <div class="dialog-actions">
+            <button id="dialog-cancel" class="btn btn-secondary" type="button">取消</button>
+            <button id="dialog-confirm" class="btn btn-danger" type="button">
+                <span class="spinner spinner-sm" id="dialog-spinner" aria-hidden="true" hidden></span>
+                <span id="dialog-confirm-label">删除文档</span>
+            </button>
+        </div>
+    </div>
+</dialog>
+
+<div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
 
 <script>
     (function () {
         'use strict';
 
+        const API_BASE = '/api/documents';
         const MAX_BYTES = 50 * 1024 * 1024;
         const ALLOWED_EXTENSIONS = new Set(['pdf', 'doc', 'docx', 'txt', 'md', 'xls', 'xlsx']);
-        const STATUS_LABELS = {
-            INIT: '已创建',
-            UPLOADED: '已上传，等待解析',
-            CONVERTED: '已转换',
-            CHUNKED: '已分段',
-            VECTOR_STORED: '已入向量库'
+        const DEFAULT_SIZE = 20;
+        const POLL_INTERVAL_MS = 3000;
+        const NON_TERMINAL_STATUSES = new Set(['INIT', 'UPLOADED', 'CONVERTED', 'CHUNKED']);
+        const STATUS_META = {
+            INIT: { label: '已创建', cls: 'status-init' },
+            UPLOADED: { label: '已上传', cls: 'status-uploaded' },
+            CONVERTED: { label: '已转换', cls: 'status-converted' },
+            CHUNKED: { label: '已分段', cls: 'status-chunked' },
+            VECTOR_STORED: { label: '向量存储完成', cls: 'status-vector' }
+        };
+        const ICON_PATHS = {
+            trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+            checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+            alertCircle: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
+            info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>'
         };
 
-        const questionEl = document.getElementById('question');
-        const askForm = document.getElementById('ask-form');
-        const submitBtn = document.getElementById('submit');
-        const submitLabel = document.getElementById('submit-label');
-        const questionError = document.getElementById('question-error');
-        const questionErrorText = document.getElementById('question-error-text');
-        const resultEl = document.getElementById('result');
-        const copyBtn = document.getElementById('copy');
-        const copyLabel = document.getElementById('copy-label');
+        const state = {
+            page: 1,
+            size: DEFAULT_SIZE,
+            total: 0,
+            items: [],
+            loadedOnce: false,
+            loading: false,
+            listRequestId: 0,
+            itemsSignature: '',
+            pollTimer: null,
+            selectedFile: null,
+            uploading: false,
+            highlightId: null,
+            deletingId: null,
+            dialogDoc: null,
+            pendingDeletes: new Map()
+        };
 
+        /* ---------- elements ---------- */
+
+        const totalCount = document.getElementById('total-count');
+        const refreshBtn = document.getElementById('refresh');
+        const refreshLabel = document.getElementById('refresh-label');
+
+        const retryBanner = document.getElementById('retry-banner');
+        const retryList = document.getElementById('retry-list');
+        const retryBannerClose = document.getElementById('retry-banner-close');
+
+        const uploadPanel = document.getElementById('upload-panel');
+        const uploadForm = document.getElementById('upload-form');
         const dropzone = document.getElementById('dropzone');
         const fileInput = document.getElementById('document-file');
         const dzTitle = document.getElementById('dz-title');
         const fileChip = document.getElementById('file-chip');
         const fileNameEl = document.getElementById('file-name');
         const fileSizeEl = document.getElementById('file-size');
+        const fileRemoveBtn = document.getElementById('file-remove');
         const uploadError = document.getElementById('upload-error');
         const uploadErrorText = document.getElementById('upload-error-text');
-        const uploadForm = document.getElementById('upload-form');
-        const uploadBtn = document.getElementById('upload');
-        const uploadLabel = document.getElementById('upload-label');
-        const uploadResultEl = document.getElementById('upload-result');
         const progressEl = document.getElementById('progress');
         const progressTrack = document.getElementById('progress-track');
         const progressBar = document.getElementById('progress-bar');
         const progressText = document.getElementById('progress-text');
+        const uploadBtn = document.getElementById('upload');
+        const uploadLabel = document.getElementById('upload-label');
 
-        let lastAnswer = '';
-        let selectedFile = null;
-        let uploading = false;
+        const listLoading = document.getElementById('list-loading');
+        const listError = document.getElementById('list-error');
+        const listErrorText = document.getElementById('list-error-text');
+        const listRetry = document.getElementById('list-retry');
+        const listEmpty = document.getElementById('list-empty');
+        const emptyUploadBtn = document.getElementById('empty-upload');
+        const tableWrap = document.getElementById('table-wrap');
+        const docTbody = document.getElementById('doc-tbody');
+        const pagination = document.getElementById('pagination');
+        const paginationInfo = document.getElementById('pagination-info');
+        const pageSizeSelect = document.getElementById('page-size');
+        const pagePrev = document.getElementById('page-prev');
+        const pageNext = document.getElementById('page-next');
+        const pageNumbersEl = document.getElementById('page-numbers');
 
-        /* ---------- shared helpers ---------- */
+        const deleteDialog = document.getElementById('delete-dialog');
+        const deleteDocName = document.getElementById('delete-doc-name');
+        const deleteDocId = document.getElementById('delete-doc-id');
+        const dialogCancel = document.getElementById('dialog-cancel');
+        const dialogConfirm = document.getElementById('dialog-confirm');
+        const dialogConfirmLabel = document.getElementById('dialog-confirm-label');
+        const dialogSpinner = document.getElementById('dialog-spinner');
+
+        const toastRegion = document.getElementById('toast-region');
+
+        /* ---------- helpers ---------- */
 
         function parseJson(text) {
             if (!text) {
@@ -845,48 +1579,52 @@
             }
         }
 
-        function makePlaceholder(text) {
-            const p = document.createElement('p');
-            p.className = 'placeholder';
-            p.textContent = text;
-            return p;
+        function readableError(error) {
+            if (error instanceof TypeError || (error && /fetch/i.test(error.message || ''))) {
+                return '无法连接到服务，请确认后端已启动。';
+            }
+            return (error && error.message) || '请求失败，请稍后重试。';
         }
 
-        function makeMessage(text, className) {
-            const p = document.createElement('p');
-            p.className = className;
-            p.textContent = text;
-            return p;
+        function makeIcon(name, size) {
+            const span = document.createElement('span');
+            span.className = 'icon';
+            span.setAttribute('aria-hidden', 'true');
+            span.style.width = size + 'px';
+            span.style.height = size + 'px';
+            span.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
+                + 'stroke-linecap="round" stroke-linejoin="round" focusable="false">' + (ICON_PATHS[name] || '') + '</svg>';
+            return span;
         }
 
-        function makeLoading(text) {
-            const p = document.createElement('p');
-            p.className = 'loading';
-            const spinner = document.createElement('span');
-            spinner.className = 'spinner';
-            spinner.setAttribute('aria-hidden', 'true');
-            p.append(spinner, document.createTextNode(text));
-            return p;
-        }
-
-        function renderError(el, message) {
-            el.classList.add('is-error');
-            el.replaceChildren(makeMessage(message, 'error-text'));
-        }
-
-        function renderPlaceholder(el, text) {
-            el.classList.remove('is-error');
-            el.replaceChildren(makePlaceholder(text));
+        function pad2(n) {
+            return n < 10 ? '0' + n : String(n);
         }
 
         function formatSize(bytes) {
-            if (bytes >= 1024 * 1024) {
-                return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+            const n = Number(bytes);
+            if (!Number.isFinite(n) || n < 0) {
+                return '—';
             }
-            if (bytes >= 1024) {
-                return Math.round(bytes / 1024) + ' KB';
+            if (n >= 1024 * 1024) {
+                return (n / (1024 * 1024)).toFixed(1) + ' MB';
             }
-            return bytes + ' B';
+            if (n >= 1024) {
+                return Math.max(1, Math.round(n / 1024)) + ' KB';
+            }
+            return n + ' B';
+        }
+
+        function formatDateTime(iso) {
+            if (!iso) {
+                return '—';
+            }
+            const date = new Date(iso);
+            if (isNaN(date.getTime())) {
+                return String(iso);
+            }
+            return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate())
+                + ' ' + pad2(date.getHours()) + ':' + pad2(date.getMinutes());
         }
 
         function extensionOf(name) {
@@ -894,110 +1632,506 @@
             return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
         }
 
-        function readableNetworkError(error) {
-            if (error instanceof TypeError || (error && /fetch/i.test(error.message || ''))) {
-                return '无法连接到服务，请确认后端已启动。';
+        function showToast(message, type) {
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + (type ? 'is-' + type : 'is-info');
+            const iconName = type === 'success' ? 'checkCircle' : type === 'error' ? 'alertCircle' : 'info';
+            toast.append(makeIcon(iconName, 16));
+            const text = document.createElement('span');
+            text.textContent = message;
+            toast.append(text);
+            toastRegion.append(toast);
+            window.setTimeout(function () {
+                toast.remove();
+            }, 4500);
+        }
+
+        /* ---------- list ---------- */
+
+        function hasProcessingItems() {
+            return state.items.some(function (item) {
+                return NON_TERMINAL_STATUSES.has(String(item.status || '').toUpperCase());
+            });
+        }
+
+        function syncPolling() {
+            if (state.pollTimer !== null) {
+                window.clearInterval(state.pollTimer);
+                state.pollTimer = null;
             }
-            return (error && error.message) || '请求失败，请稍后重试。';
-        }
-
-        /* ---------- chat ---------- */
-
-        function showQuestionError(message) {
-            questionErrorText.textContent = message;
-            questionError.hidden = false;
-            questionEl.setAttribute('aria-invalid', 'true');
-        }
-
-        function clearQuestionError() {
-            questionError.hidden = true;
-            questionEl.removeAttribute('aria-invalid');
-        }
-
-        function setChatBusy(busy) {
-            submitBtn.disabled = busy;
-            submitLabel.textContent = busy ? '回答中…' : '发送';
-            resultEl.setAttribute('aria-busy', busy ? 'true' : 'false');
-        }
-
-        function renderAnswer(answer) {
-            resultEl.classList.remove('is-error');
-            const p = document.createElement('p');
-            p.className = 'answer-text';
-            p.textContent = answer;
-            resultEl.replaceChildren(p);
-            lastAnswer = answer;
-            copyBtn.hidden = false;
-            copyLabel.textContent = '复制';
-        }
-
-        async function ask(event) {
-            if (event) {
-                event.preventDefault();
+            if (hasProcessingItems()) {
+                state.pollTimer = window.setInterval(function () {
+                    if (document.visibilityState === 'visible' && !state.uploading && !deleteDialog.open) {
+                        loadDocuments({ silent: true });
+                    }
+                }, POLL_INTERVAL_MS);
             }
-            const question = questionEl.value.trim();
-            if (!question) {
-                showQuestionError('请输入问题后再发送。');
-                questionEl.focus();
+        }
+
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible' && hasProcessingItems()) {
+                loadDocuments({ silent: true });
+            }
+        });
+
+        function setRefreshBusy(busy) {
+            refreshBtn.disabled = busy;
+            refreshBtn.classList.toggle('is-busy', busy);
+            refreshBtn.setAttribute('aria-busy', busy ? 'true' : 'false');
+            refreshLabel.textContent = busy ? '刷新中…' : '刷新';
+        }
+
+        function updateTotalPill() {
+            totalCount.textContent = state.loadedOnce ? String(state.total) : '—';
+        }
+
+        function renderListLoading() {
+            listLoading.hidden = false;
+            listError.hidden = true;
+            listEmpty.hidden = true;
+            tableWrap.hidden = true;
+            pagination.hidden = true;
+        }
+
+        function renderListError(message) {
+            listLoading.hidden = true;
+            listError.hidden = false;
+            listEmpty.hidden = true;
+            tableWrap.hidden = true;
+            pagination.hidden = true;
+            listErrorText.textContent = message;
+        }
+
+        function renderList() {
+            listLoading.hidden = true;
+            listError.hidden = true;
+            if (state.items.length === 0) {
+                listEmpty.hidden = false;
+                tableWrap.hidden = true;
+                pagination.hidden = true;
+                updateTotalPill();
                 return;
             }
+            listEmpty.hidden = true;
+            tableWrap.hidden = false;
+            pagination.hidden = false;
+            renderRows();
+            renderPagination();
+            updateTotalPill();
+        }
 
-            clearQuestionError();
-            lastAnswer = '';
-            copyBtn.hidden = true;
-            setChatBusy(true);
-            resultEl.classList.remove('is-error');
-            resultEl.replaceChildren(makeLoading('正在生成回答…'));
+        function renderRows() {
+            let focusAction = null;
+            let focusId = null;
+            const activeEl = document.activeElement;
+            if (activeEl && docTbody.contains(activeEl) && activeEl.dataset) {
+                focusAction = activeEl.dataset.action || null;
+                focusId = activeEl.dataset.id || null;
+            }
+            docTbody.replaceChildren();
+            state.items.forEach(function (item) {
+                const tr = document.createElement('tr');
+                if (state.highlightId !== null && item.documentId === state.highlightId) {
+                    tr.classList.add('row-new');
+                }
 
-            try {
-                const response = await fetch('/api/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question: question })
+                const tdDoc = document.createElement('td');
+                tdDoc.className = 'col-doc';
+                const docCell = document.createElement('div');
+                docCell.className = 'doc-cell';
+
+                const extBadge = document.createElement('span');
+                extBadge.className = 'ext-badge';
+                extBadge.textContent = (item.extension ? String(item.extension) : '').toUpperCase() || '—';
+                extBadge.title = item.contentType ? String(item.contentType) : '';
+
+                const docMeta = document.createElement('div');
+                docMeta.className = 'doc-meta';
+                const docName = document.createElement('div');
+                docName.className = 'doc-name';
+                docName.textContent = item.originalFilename || '未命名文档';
+                docName.title = item.originalFilename || '';
+                const docSub = document.createElement('div');
+                docSub.className = 'doc-sub mono';
+                docSub.textContent = 'ID ' + item.documentId;
+                docMeta.append(docName, docSub);
+                docCell.append(extBadge, docMeta);
+                tdDoc.append(docCell);
+                tr.append(tdDoc);
+
+                const tdSize = document.createElement('td');
+                tdSize.className = 'col-size';
+                tdSize.dataset.label = '大小';
+                tdSize.textContent = formatSize(item.sizeBytes);
+                tr.append(tdSize);
+
+                const tdStatus = document.createElement('td');
+                tdStatus.className = 'col-status';
+                tdStatus.dataset.label = '状态';
+                const statusCode = String(item.status || '').toUpperCase();
+                const statusMeta = STATUS_META[statusCode]
+                    || { label: item.status ? String(item.status) : '未知状态', cls: 'status-unknown' };
+                const statusBadge = document.createElement('span');
+                statusBadge.className = 'status-badge ' + statusMeta.cls;
+                const dot = document.createElement('span');
+                dot.className = 'status-dot';
+                dot.setAttribute('aria-hidden', 'true');
+                statusBadge.append(dot, document.createTextNode(statusMeta.label));
+                tdStatus.append(statusBadge);
+                tr.append(tdStatus);
+
+                const tdCreated = document.createElement('td');
+                tdCreated.className = 'col-time';
+                tdCreated.dataset.label = '上传时间';
+                tdCreated.textContent = formatDateTime(item.createdAt);
+                tr.append(tdCreated);
+
+                const tdUpdated = document.createElement('td');
+                tdUpdated.className = 'col-time';
+                tdUpdated.dataset.label = '更新时间';
+                tdUpdated.textContent = formatDateTime(item.updatedAt);
+                tr.append(tdUpdated);
+
+                const tdActions = document.createElement('td');
+                tdActions.className = 'col-actions';
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.className = 'btn btn-danger-ghost btn-sm';
+                delBtn.dataset.action = 'delete';
+                delBtn.dataset.id = String(item.documentId);
+                delBtn.setAttribute('aria-label', '删除文档 ' + (item.originalFilename || ''));
+                setDeleteButtonContent(delBtn, state.deletingId === item.documentId);
+                if (state.deletingId === item.documentId) {
+                    delBtn.disabled = true;
+                }
+                delBtn.addEventListener('click', function () {
+                    openDeleteDialog(item);
                 });
-                const body = parseJson(await response.text());
-                if (!response.ok) {
-                    renderError(resultEl, (body && body.error) || '请求失败（HTTP ' + response.status + '）。');
+                tdActions.append(delBtn);
+                tr.append(tdActions);
+
+                docTbody.append(tr);
+            });
+            if (focusAction && focusId) {
+                const target = docTbody.querySelector(
+                    'button[data-action="' + focusAction + '"][data-id="' + focusId + '"]');
+                if (target && !target.disabled) {
+                    target.focus();
+                }
+            }
+        }
+
+        function setDeleteButtonContent(button, busy) {
+            button.replaceChildren();
+            if (busy) {
+                const spinner = document.createElement('span');
+                spinner.className = 'spinner';
+                spinner.setAttribute('aria-hidden', 'true');
+                button.append(spinner, document.createTextNode('删除中…'));
+            } else {
+                button.append(makeIcon('trash', 14), document.createTextNode('删除'));
+            }
+        }
+
+        function setRowDeleting(id, busy) {
+            const button = docTbody.querySelector('button[data-action="delete"][data-id="' + id + '"]');
+            if (!button) {
+                return;
+            }
+            button.disabled = busy;
+            setDeleteButtonContent(button, busy);
+        }
+
+        function buildPageNumbers(current, total) {
+            if (total <= 7) {
+                const all = [];
+                for (let i = 1; i <= total; i++) {
+                    all.push(i);
+                }
+                return all;
+            }
+            const pages = [];
+            if (current <= 4) {
+                for (let i = 1; i <= 5; i++) {
+                    pages.push(i);
+                }
+                pages.push('...');
+                pages.push(total);
+            } else if (current >= total - 3) {
+                pages.push(1);
+                pages.push('...');
+                for (let i = total - 4; i <= total; i++) {
+                    pages.push(i);
+                }
+            } else {
+                pages.push(1);
+                pages.push('...');
+                pages.push(current - 1, current, current + 1);
+                pages.push('...');
+                pages.push(total);
+            }
+            return pages;
+        }
+
+        function renderPagination() {
+            const totalPages = Math.max(1, Math.ceil(state.total / state.size));
+            paginationInfo.textContent = '共 ' + state.total + ' 条 · 第 ' + state.page + ' / ' + totalPages + ' 页';
+            pagePrev.disabled = state.page <= 1;
+            pageNext.disabled = state.page >= totalPages;
+            pageSizeSelect.value = String(state.size);
+            pageNumbersEl.replaceChildren();
+            buildPageNumbers(state.page, totalPages).forEach(function (p) {
+                if (p === '...') {
+                    const ellipsis = document.createElement('span');
+                    ellipsis.className = 'page-ellipsis';
+                    ellipsis.textContent = '…';
+                    ellipsis.setAttribute('aria-hidden', 'true');
+                    pageNumbersEl.append(ellipsis);
                     return;
                 }
-                const answer = (body && body.answer ? String(body.answer) : '').trim();
-                if (answer) {
-                    renderAnswer(answer);
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'page-btn' + (p === state.page ? ' is-current' : '');
+                btn.textContent = String(p);
+                btn.setAttribute('aria-label', '第 ' + p + ' 页');
+                if (p === state.page) {
+                    btn.setAttribute('aria-current', 'page');
                 } else {
-                    renderPlaceholder(resultEl, '模型返回了空回答。');
+                    btn.addEventListener('click', function () {
+                        state.page = p;
+                        loadDocuments();
+                    });
                 }
+                pageNumbersEl.append(btn);
+            });
+        }
+
+        async function loadDocuments(options) {
+            const silent = !!(options && options.silent);
+            if (silent && state.loading) {
+                return;
+            }
+            const requestId = ++state.listRequestId;
+            state.loading = true;
+            if (!silent) {
+                setRefreshBusy(true);
+                if (!state.loadedOnce || tableWrap.hidden) {
+                    renderListLoading();
+                }
+            }
+            let retryWithAdjustedPage = false;
+            try {
+                const params = new URLSearchParams({
+                    page: String(state.page),
+                    size: String(state.size)
+                });
+                const response = await fetch(API_BASE + '?' + params.toString(), {
+                    headers: { 'Accept': 'application/json' }
+                });
+                const body = parseJson(await response.text());
+                if (requestId !== state.listRequestId) {
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error((body && body.error) || ('加载文档列表失败（HTTP ' + response.status + '）。'));
+                }
+                const data = body || {};
+                const items = Array.isArray(data.items) ? data.items : [];
+                const total = Number.isFinite(Number(data.total)) ? Number(data.total) : items.length;
+                if (items.length === 0 && total > 0) {
+                    const totalPages = Math.max(1, Math.ceil(total / state.size));
+                    if (state.page > totalPages) {
+                        state.page = totalPages;
+                        retryWithAdjustedPage = true;
+                        return;
+                    }
+                }
+                if (total === 0) {
+                    state.page = 1;
+                }
+                const signature = JSON.stringify({ items: items, total: total });
+                if (silent && state.loadedOnce && signature === state.itemsSignature) {
+                    state.total = total;
+                    updateTotalPill();
+                    syncPolling();
+                    return;
+                }
+                state.itemsSignature = signature;
+                state.items = items;
+                state.total = total;
+                state.loadedOnce = true;
+                renderList();
+                syncPolling();
             } catch (error) {
-                renderError(resultEl, readableNetworkError(error));
+                if (requestId !== state.listRequestId) {
+                    return;
+                }
+                if (!silent) {
+                    renderListError(readableError(error));
+                }
             } finally {
-                setChatBusy(false);
+                if (requestId === state.listRequestId) {
+                    state.loading = false;
+                    if (!silent) {
+                        setRefreshBusy(false);
+                    }
+                    if (retryWithAdjustedPage) {
+                        loadDocuments(options);
+                    }
+                }
             }
         }
 
-        questionEl.addEventListener('input', clearQuestionError);
-        askForm.addEventListener('submit', ask);
-        questionEl.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                event.preventDefault();
-                ask();
-            }
-        });
+        /* ---------- delete retry banner ---------- */
 
-        copyBtn.addEventListener('click', async function () {
-            if (!lastAnswer) {
+        function renderRetryBanner() {
+            if (state.pendingDeletes.size === 0) {
+                retryBanner.hidden = true;
+                retryList.replaceChildren();
                 return;
             }
-            try {
-                await navigator.clipboard.writeText(lastAnswer);
-                copyLabel.textContent = '已复制';
-            } catch (error) {
-                copyLabel.textContent = '复制失败';
+            retryBanner.hidden = false;
+            retryList.replaceChildren();
+            state.pendingDeletes.forEach(function (entry) {
+                const item = document.createElement('div');
+                item.className = 'retry-item';
+
+                const textWrap = document.createElement('div');
+                textWrap.className = 'retry-text';
+                const title = document.createElement('p');
+                title.className = 'retry-title';
+                title.textContent = '文档「' + entry.name + '」（ID ' + entry.id + '）已从列表移除，但清理未完成';
+                const detail = document.createElement('p');
+                detail.className = 'retry-detail';
+                detail.textContent = entry.message + '。可点击「重试清理」再次执行删除。';
+                textWrap.append(title, detail);
+
+                const actions = document.createElement('div');
+                actions.className = 'retry-actions';
+                const retryBtn = document.createElement('button');
+                retryBtn.type = 'button';
+                retryBtn.className = 'btn btn-secondary btn-sm';
+                retryBtn.disabled = !!entry.retrying;
+                retryBtn.textContent = entry.retrying ? '重试中…' : '重试清理';
+                retryBtn.addEventListener('click', function () {
+                    retryPendingDelete(entry.id);
+                });
+                actions.append(retryBtn);
+
+                item.append(textWrap, actions);
+                retryList.append(item);
+            });
+        }
+
+        function addPendingDelete(id, name, message) {
+            state.pendingDeletes.set(id, {
+                id: id,
+                name: name || ('ID ' + id),
+                message: message,
+                retrying: false
+            });
+            renderRetryBanner();
+        }
+
+        function removePendingDelete(id) {
+            if (state.pendingDeletes.delete(id)) {
+                renderRetryBanner();
             }
-            copyBtn.disabled = true;
-            window.setTimeout(function () {
-                copyBtn.disabled = false;
-                copyLabel.textContent = '复制';
-            }, 1600);
-        });
+        }
+
+        async function retryPendingDelete(id) {
+            const entry = state.pendingDeletes.get(id);
+            if (!entry || entry.retrying) {
+                return;
+            }
+            entry.retrying = true;
+            renderRetryBanner();
+            try {
+                const response = await fetch(API_BASE + '/' + encodeURIComponent(id), { method: 'DELETE' });
+                if (response.status === 204 || response.ok) {
+                    removePendingDelete(id);
+                    showToast('文档（ID ' + id + '）清理完成', 'success');
+                    loadDocuments();
+                } else if (response.status === 404) {
+                    removePendingDelete(id);
+                    showToast('文档不存在或已删除', 'info');
+                    loadDocuments();
+                } else {
+                    const body = parseJson(await response.text());
+                    entry.retrying = false;
+                    entry.message = (body && body.error) || ('删除失败（HTTP ' + response.status + '）。');
+                    renderRetryBanner();
+                    showToast(entry.message, 'error');
+                }
+            } catch (error) {
+                entry.retrying = false;
+                renderRetryBanner();
+                showToast(readableError(error), 'error');
+            }
+        }
+
+        /* ---------- delete dialog ---------- */
+
+        function setDialogBusy(busy) {
+            dialogConfirm.disabled = busy;
+            dialogCancel.disabled = busy;
+            dialogConfirmLabel.textContent = busy ? '删除中…' : '删除文档';
+            dialogSpinner.hidden = !busy;
+        }
+
+        function openDeleteDialog(item) {
+            state.dialogDoc = item;
+            deleteDocName.textContent = item.originalFilename || '未命名文档';
+            deleteDocId.textContent = '文档 ID：' + item.documentId;
+            setDialogBusy(false);
+            deleteDialog.showModal();
+            dialogCancel.focus();
+        }
+
+        function closeDeleteDialog() {
+            if (deleteDialog.open) {
+                deleteDialog.close();
+            }
+        }
+
+        async function performDelete(doc) {
+            if (!doc || state.deletingId !== null) {
+                return;
+            }
+            const id = doc.documentId;
+            state.deletingId = id;
+            setDialogBusy(true);
+            setRowDeleting(id, true);
+            try {
+                const response = await fetch(API_BASE + '/' + encodeURIComponent(id), { method: 'DELETE' });
+                if (response.status === 204 || response.ok) {
+                    removePendingDelete(id);
+                    closeDeleteDialog();
+                    showToast('文档「' + (doc.originalFilename || ('ID ' + id)) + '」已删除', 'success');
+                    await loadDocuments();
+                } else if (response.status === 404) {
+                    removePendingDelete(id);
+                    closeDeleteDialog();
+                    showToast('文档不存在或已删除，列表已刷新', 'info');
+                    await loadDocuments();
+                } else {
+                    const body = parseJson(await response.text());
+                    const message = (body && body.error) || ('删除失败（HTTP ' + response.status + '）。');
+                    addPendingDelete(id, doc.originalFilename || ('ID ' + id), message);
+                    closeDeleteDialog();
+                    showToast('文档已从列表移除，但清理未完成，请重试清理。', 'error');
+                    await loadDocuments();
+                }
+            } catch (error) {
+                closeDeleteDialog();
+                showToast(readableError(error), 'error');
+                await loadDocuments();
+            } finally {
+                state.deletingId = null;
+                setDialogBusy(false);
+                setRowDeleting(id, false);
+            }
+        }
 
         /* ---------- upload ---------- */
 
@@ -1008,6 +2142,7 @@
 
         function clearUploadError() {
             uploadError.hidden = true;
+            uploadErrorText.textContent = '';
         }
 
         function resetProgress() {
@@ -1026,17 +2161,22 @@
         }
 
         function setUploadBusy(busy) {
-            uploading = busy;
-            uploadBtn.disabled = busy || !selectedFile;
+            state.uploading = busy;
+            uploadBtn.disabled = busy || !state.selectedFile;
+            uploadBtn.classList.toggle('is-busy', busy);
             uploadLabel.textContent = busy ? '上传中…' : '上传文档';
+            uploadForm.setAttribute('aria-busy', busy ? 'true' : 'false');
             fileInput.disabled = busy;
-            uploadResultEl.setAttribute('aria-busy', busy ? 'true' : 'false');
+            fileRemoveBtn.disabled = busy;
+            dropzone.classList.toggle('is-disabled', busy);
         }
 
         function applyFile(file) {
-            selectedFile = file;
+            state.selectedFile = file || null;
             if (!file) {
                 fileChip.hidden = true;
+                fileNameEl.textContent = '';
+                fileSizeEl.textContent = '';
                 dzTitle.textContent = '选择文件或拖拽到此区域';
                 dropzone.classList.remove('is-filled');
                 uploadBtn.disabled = true;
@@ -1046,35 +2186,32 @@
             fileNameEl.title = file.name;
             fileSizeEl.textContent = formatSize(file.size);
             fileChip.hidden = false;
-            dzTitle.textContent = '已选择文件，可选择其他文件替换';
+            dzTitle.textContent = '已选择文件，可拖拽或点击替换';
             dropzone.classList.add('is-filled');
-            uploadBtn.disabled = false;
+            uploadBtn.disabled = state.uploading;
         }
 
         function selectFile(file, fromDrop) {
             clearUploadError();
             resetProgress();
-
             if (!file) {
                 applyFile(null);
                 return;
             }
-
             const extension = extensionOf(file.name);
             if (!ALLOWED_EXTENSIONS.has(extension)) {
                 applyFile(null);
+                fileInput.value = '';
                 showUploadError('不支持 .' + (extension || '未知') + ' 格式，请选择 PDF、Word、Excel、TXT 或 Markdown 文件。');
                 return;
             }
             if (file.size > MAX_BYTES) {
                 applyFile(null);
+                fileInput.value = '';
                 showUploadError('文件大小 ' + formatSize(file.size) + '，超过 50 MB 上限。');
                 return;
             }
-
             applyFile(file);
-            renderPlaceholder(uploadResultEl, '文件已就绪，点击「上传文档」开始上传。');
-
             if (fromDrop) {
                 try {
                     const transfer = new DataTransfer();
@@ -1086,109 +2223,157 @@
             }
         }
 
-        function metaRow(key, value) {
-            const row = document.createElement('div');
-            row.className = 'meta-row';
-            const keyEl = document.createElement('span');
-            keyEl.className = 'meta-key';
-            keyEl.textContent = key;
-            row.append(keyEl, value);
-            return row;
-        }
-
-        function renderUploadResult(body) {
-            uploadResultEl.classList.remove('is-error');
-
-            const idValue = document.createElement('span');
-            idValue.className = 'meta-val mono';
-            idValue.textContent = body && body.documentId != null ? String(body.documentId) : '—';
-
-            const statusValue = document.createElement('span');
-            statusValue.className = 'meta-val';
-            const code = body && body.status ? String(body.status) : 'UNKNOWN';
-
-            const badge = document.createElement('span');
-            badge.className = 'status-badge';
-            badge.textContent = code;
-            const note = document.createElement('span');
-            note.className = 'status-note';
-            note.textContent = STATUS_LABELS[code] || '状态未知';
-            statusValue.append(badge, document.createTextNode(' '), note);
-
-            const wrapper = document.createElement('div');
-            wrapper.className = 'result-meta';
-            wrapper.append(metaRow('文档 ID', idValue), metaRow('当前状态', statusValue));
-            uploadResultEl.replaceChildren(wrapper);
+        function defaultUploadError(status) {
+            if (status === 400) {
+                return '请求不合法，请检查文件后重试。';
+            }
+            if (status === 413) {
+                return '文件超过 50MB 上限。';
+            }
+            if (status === 502) {
+                return '文档上传失败，请稍后重试。';
+            }
+            return '上传失败（HTTP ' + status + '）。';
         }
 
         function finishUpload() {
             setUploadBusy(false);
-            progressEl.hidden = true;
+            uploadForm.setAttribute('aria-busy', 'false');
         }
 
         function upload(event) {
             if (event) {
                 event.preventDefault();
             }
-            if (!selectedFile || uploading) {
+            if (!state.selectedFile || state.uploading) {
                 return;
             }
-
             clearUploadError();
             setUploadBusy(true);
             progressEl.hidden = false;
             setProgress(0);
-            uploadResultEl.setAttribute('aria-busy', 'true');
-            uploadResultEl.classList.remove('is-error');
-            uploadResultEl.replaceChildren(makeLoading('正在上传文档…'));
 
             const form = new FormData();
-            form.append('file', selectedFile, selectedFile.name);
+            form.append('file', state.selectedFile, state.selectedFile.name);
 
             const xhr = new XMLHttpRequest();
-            xhr.open('POST', '/api/documents');
+            xhr.open('POST', API_BASE);
             xhr.responseType = 'text';
 
-            xhr.upload.addEventListener('progress', function (event) {
-                if (event.lengthComputable) {
-                    setProgress(Math.round((event.loaded / event.total) * 100));
+            xhr.upload.addEventListener('progress', function (progressEvent) {
+                if (progressEvent.lengthComputable) {
+                    setProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100));
                 }
             });
 
             xhr.addEventListener('load', function () {
                 const body = parseJson(xhr.responseText);
-                if (xhr.status < 200 || xhr.status >= 300) {
-                    renderError(uploadResultEl, (body && body.error) || '上传失败（HTTP ' + xhr.status + '）。');
-                } else if (!body) {
-                    renderError(uploadResultEl, '上传响应无法解析，请稍后重试。');
-                } else {
-                    renderUploadResult(body);
+                if (xhr.status >= 200 && xhr.status < 300 && body && body.documentId != null) {
+                    finishUpload();
                     applyFile(null);
                     fileInput.value = '';
+                    resetProgress();
+                    state.page = 1;
+                    state.highlightId = body.documentId;
+                    const statusCode = String(body.status || 'UPLOADED').toUpperCase();
+                    const statusMeta = STATUS_META[statusCode];
+                    const statusLabel = statusMeta ? statusMeta.label : statusCode;
+                    showToast('文档 #' + body.documentId + ' 已上传，当前状态：' + statusLabel, 'success');
+                    loadDocuments();
+                    window.setTimeout(function () {
+                        if (state.highlightId === body.documentId) {
+                            state.highlightId = null;
+                        }
+                    }, 3000);
+                } else {
+                    finishUpload();
+                    resetProgress();
+                    showUploadError((body && body.error) || defaultUploadError(xhr.status));
                 }
-                finishUpload();
             });
 
             xhr.addEventListener('error', function () {
-                renderError(uploadResultEl, '网络异常，上传失败，请检查后端服务。');
                 finishUpload();
+                resetProgress();
+                showUploadError('网络异常，上传失败，请检查后端服务。');
             });
 
             xhr.addEventListener('timeout', function () {
-                renderError(uploadResultEl, '上传超时，请重试。');
                 finishUpload();
+                resetProgress();
+                showUploadError('上传超时，请重试。');
             });
 
             xhr.send(form);
         }
 
+        /* ---------- events ---------- */
+
+        refreshBtn.addEventListener('click', function () {
+            loadDocuments();
+        });
+
+        listRetry.addEventListener('click', function () {
+            loadDocuments();
+        });
+
+        emptyUploadBtn.addEventListener('click', function () {
+            uploadPanel.scrollIntoView({ block: 'start', behavior: 'auto' });
+            fileInput.click();
+        });
+
+        retryBannerClose.addEventListener('click', function () {
+            state.pendingDeletes.clear();
+            renderRetryBanner();
+        });
+
+        pagePrev.addEventListener('click', function () {
+            if (state.page > 1) {
+                state.page -= 1;
+                loadDocuments();
+            }
+        });
+
+        pageNext.addEventListener('click', function () {
+            const totalPages = Math.max(1, Math.ceil(state.total / state.size));
+            if (state.page < totalPages) {
+                state.page += 1;
+                loadDocuments();
+            }
+        });
+
+        pageSizeSelect.addEventListener('change', function () {
+            const nextSize = parseInt(pageSizeSelect.value, 10);
+            if (!Number.isFinite(nextSize) || nextSize < 1 || nextSize > 100 || nextSize === state.size) {
+                return;
+            }
+            state.size = nextSize;
+            state.page = 1;
+            loadDocuments();
+        });
+
+        uploadForm.addEventListener('submit', upload);
+
         fileInput.addEventListener('change', function () {
-            selectFile(fileInput.files && fileInput.files[0] ? fileInput.files[0] : null, false);
+            const file = fileInput.files && fileInput.files[0];
+            if (file) {
+                selectFile(file, false);
+            }
+        });
+
+        fileRemoveBtn.addEventListener('click', function () {
+            clearUploadError();
+            resetProgress();
+            applyFile(null);
+            fileInput.value = '';
         });
 
         ['dragenter', 'dragover'].forEach(function (type) {
             dropzone.addEventListener(type, function (event) {
                 event.preventDefault();
+                if (state.uploading) {
+                    return;
+                }
                 if (event.dataTransfer) {
                     event.dataTransfer.dropEffect = 'copy';
                 }
@@ -1205,13 +2390,50 @@
         dropzone.addEventListener('drop', function (event) {
             event.preventDefault();
             dropzone.classList.remove('is-dragover');
+            if (state.uploading) {
+                return;
+            }
             const files = event.dataTransfer && event.dataTransfer.files;
             if (files && files.length > 0) {
                 selectFile(files[0], true);
             }
         });
 
-        uploadForm.addEventListener('submit', upload);
+        window.addEventListener('dragover', function (event) {
+            event.preventDefault();
+        });
+
+        window.addEventListener('drop', function (event) {
+            event.preventDefault();
+        });
+
+        dialogCancel.addEventListener('click', function () {
+            if (state.deletingId !== null) {
+                return;
+            }
+            closeDeleteDialog();
+        });
+
+        dialogConfirm.addEventListener('click', function () {
+            if (state.dialogDoc) {
+                performDelete(state.dialogDoc);
+            }
+        });
+
+        deleteDialog.addEventListener('cancel', function (event) {
+            if (state.deletingId !== null) {
+                event.preventDefault();
+            }
+        });
+
+        deleteDialog.addEventListener('close', function () {
+            state.dialogDoc = null;
+            setDialogBusy(false);
+        });
+
+        /* ---------- init ---------- */
+
+        loadDocuments();
     })();
 </script>
 </body>

@@ -63,6 +63,21 @@ public class MyBatisExcelSheetStore implements ExcelSheetStore {
 		}
 	}
 
+	@Override
+	@Transactional
+	public void deleteByDocument(long documentId) {
+		List<Long> sheetIds = sheetMapper
+			.selectList(Wrappers.<ExcelSheetEntity>lambdaQuery().eq(ExcelSheetEntity::getDocumentId, documentId))
+			.stream()
+			.map(ExcelSheetEntity::getId)
+			.toList();
+		if (!sheetIds.isEmpty()) {
+			columnMapper
+				.delete(Wrappers.<ExcelColumnEntity>lambdaQuery().in(ExcelColumnEntity::getSheetId, sheetIds));
+		}
+		sheetMapper.delete(Wrappers.<ExcelSheetEntity>lambdaQuery().eq(ExcelSheetEntity::getDocumentId, documentId));
+	}
+
 	private ExcelSheetEntity toSheet(long documentId, SheetRecord record, LocalDateTime now) {
 		ExcelSheetEntity sheet = new ExcelSheetEntity();
 		sheet.setDocumentId(documentId);

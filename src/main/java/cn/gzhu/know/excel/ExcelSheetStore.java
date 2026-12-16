@@ -14,4 +14,6 @@ public interface ExcelSheetStore {
 
 	void replaceAll(long documentId, List<SheetRecord> sheets);
 
+	void deleteByDocument(long documentId);
+
 }

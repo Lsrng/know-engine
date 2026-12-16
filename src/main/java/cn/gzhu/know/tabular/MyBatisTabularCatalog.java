@@ -31,11 +31,7 @@ public class MyBatisTabularCatalog implements TabularCatalog {
 
 	@Override
 	public List<TabularTable> readyTables() {
-		List<ExcelSheetEntity> sheets = sheetMapper
-			.selectList(Wrappers.<ExcelSheetEntity>lambdaQuery()
-				.eq(ExcelSheetEntity::getStatus, SheetStatus.READY.name())
-				.orderByAsc(ExcelSheetEntity::getDocumentId)
-				.orderByAsc(ExcelSheetEntity::getSheetIndex));
+		List<ExcelSheetEntity> sheets = sheetMapper.selectByStatusWithActiveDocument(SheetStatus.READY.name());
 		if (sheets.isEmpty()) {
 			return List.of();
 		}
