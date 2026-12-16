@@ -7,7 +7,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-import cn.gzhu.know.conversion.ConversionTaskDispatcher;
+import cn.gzhu.know.conversion.async.ConversionTaskDispatcher;
 import cn.gzhu.know.document.dto.DocumentUploadResponse;
 import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.entity.DocumentStatus;

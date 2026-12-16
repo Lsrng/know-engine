@@ -1,6 +1,6 @@
 package cn.gzhu.know.chunk;
 
-import cn.gzhu.know.conversion.DocumentConvertedEvent;
+import cn.gzhu.know.conversion.event.DocumentConvertedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 

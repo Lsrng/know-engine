@@ -1,4 +1,4 @@
-package cn.gzhu.know.conversion;
+package cn.gzhu.know.conversion.engine;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -17,6 +17,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import cn.gzhu.know.conversion.service.ConversionService;
 import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.exception.ObjectStorageException;
 import cn.gzhu.know.document.repository.DocumentRepository;

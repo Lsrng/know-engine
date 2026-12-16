@@ -14,7 +14,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import cn.gzhu.know.conversion.ConversionTaskDispatcher;
+import cn.gzhu.know.conversion.async.ConversionTaskDispatcher;
 import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.exception.ObjectStorageException;
 import cn.gzhu.know.document.repository.DocumentRepository;

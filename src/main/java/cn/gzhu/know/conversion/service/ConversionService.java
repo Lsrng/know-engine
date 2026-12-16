@@ -1,4 +1,4 @@
-package cn.gzhu.know.conversion;
+package cn.gzhu.know.conversion.service;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -11,6 +11,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
+import cn.gzhu.know.conversion.engine.ConversionAsset;
+import cn.gzhu.know.conversion.engine.ConversionFailureException;
+import cn.gzhu.know.conversion.engine.ConversionRequest;
+import cn.gzhu.know.conversion.engine.ConversionResult;
+import cn.gzhu.know.conversion.engine.DocumentConverter;
+import cn.gzhu.know.conversion.engine.ExcelConverter;
+import cn.gzhu.know.conversion.event.DocumentConvertedEvent;
 import cn.gzhu.know.document.entity.Document;
 import cn.gzhu.know.document.entity.DocumentStatus;
 import cn.gzhu.know.document.repository.DocumentRepository;

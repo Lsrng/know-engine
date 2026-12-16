@@ -154,7 +154,7 @@ java -jar target/know-0.0.1-SNAPSHOT.jar
 ## 转换与处理规则
 
 - `md` / `txt` 原样视为已转换，不调用外部引擎。
-- `pdf` / `doc` / `docx` 默认由 MinerU 转换，并保留 Markdown 引用的图片资产到 `converted/{id}/images/`；`conversion.engine=tika` 可切换为本地 Tika 引擎做对比验证，切换需重启应用。
+- `pdf` / `doc` / `docx` 默认由 MinerU 转换，并保留 Markdown 引用的图片资产到 `converted/{id}/images/`；`conversion.engine=tika` 可切换为本地 Tika 引擎做对比验证，切换需重启应用。PDF 超过 200 页时按 `/Type /Page` 标记做阈值判断并按页码拆分提交，`doc` / `docx` 不做分页拆分。
 - `xls` / `xlsx` 不上 MinerU：逐张工作表流式读取，第一遍前 100 行判定表头与列类型，第二遍写入 `know_tabular.x{documentId}s{sheetIndex}`；所有列以 `TEXT` 存显示文本。定不出表头、列类型不一致、格式不可判定、超限或空表的工作表记为 `FAILED`，不影响同文档其他工作表；所有工作表都失败时文档保持 `UPLOADED`。
 - 工作表转成物理表后，同一份数据另生成 `converted/{id}/excel.md` 表结构摘要，走现有分块与向量存储。
 - 摘要 Markdown 只做目录定位，不参与表格问答的数值计算；表格问答通过受控 Text-to-SQL 查询物理表。

@@ -1,4 +1,4 @@
-package cn.gzhu.know.conversion;
+package cn.gzhu.know.conversion.engine;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;
@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-import cn.gzhu.know.conversion.ConversionFailureException.Reason;
+import cn.gzhu.know.conversion.engine.ConversionFailureException.Reason;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

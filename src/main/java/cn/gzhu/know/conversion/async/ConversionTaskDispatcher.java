@@ -1,4 +1,4 @@
-package cn.gzhu.know.conversion;
+package cn.gzhu.know.conversion.async;
 
 public interface ConversionTaskDispatcher {
 

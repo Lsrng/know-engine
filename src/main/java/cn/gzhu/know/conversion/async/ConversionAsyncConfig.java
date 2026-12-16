@@ -1,4 +1,4 @@
-package cn.gzhu.know.conversion;
+package cn.gzhu.know.conversion.async;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

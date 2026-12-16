@@ -4,9 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 
-import cn.gzhu.know.conversion.ConversionRequest;
-import cn.gzhu.know.conversion.ConversionResult;
-import cn.gzhu.know.conversion.ExcelConverter;
+import cn.gzhu.know.conversion.engine.ConversionRequest;
+import cn.gzhu.know.conversion.engine.ConversionResult;
+import cn.gzhu.know.conversion.engine.ExcelConverter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
