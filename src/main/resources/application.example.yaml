@@ -47,6 +47,8 @@ jina:
   dimensions: 1024
   batch-size: 10
   embedding-version: v1
+  proxy-host: ${JINA_PROXY_HOST:}
+  proxy-port: ${JINA_PROXY_PORT:0}
 
 elasticsearch:
   url: ${ELASTICSEARCH_URL:http://localhost:9200}

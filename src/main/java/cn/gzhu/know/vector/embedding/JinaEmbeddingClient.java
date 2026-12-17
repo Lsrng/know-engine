@@ -1,6 +1,8 @@
 package cn.gzhu.know.vector.embedding;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.ProxySelector;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -26,7 +28,7 @@ public class JinaEmbeddingClient implements EmbeddingClient {
 
 	private static final Logger log = LoggerFactory.getLogger(JinaEmbeddingClient.class);
 
-	private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+	private final HttpClient client;
 
 	private final ObjectMapper mapper = new ObjectMapper();
 
@@ -44,12 +46,19 @@ public class JinaEmbeddingClient implements EmbeddingClient {
 			@Value("${jina.base-url:https://api.jina.ai}") String baseUrl,
 			@Value("${jina.model:jina-embeddings-v5-omni-small}") String model,
 			@Value("${jina.dimensions:1024}") int dimensions,
-			@Value("${jina.batch-size:10}") int batchSize) {
+			@Value("${jina.batch-size:10}") int batchSize,
+			@Value("${jina.proxy-host:}") String proxyHost,
+			@Value("${jina.proxy-port:0}") int proxyPort) {
 		this.apiKey = apiKey;
 		this.baseUrl = baseUrl;
 		this.model = model;
 		this.dimensions = dimensions;
 		this.batchSize = batchSize;
+		HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5));
+		if (proxyHost != null && !proxyHost.isBlank() && proxyPort > 0) {
+			builder.proxy(ProxySelector.of(new InetSocketAddress(proxyHost, proxyPort)));
+		}
+		this.client = builder.build();
 	}
 
 	@Override

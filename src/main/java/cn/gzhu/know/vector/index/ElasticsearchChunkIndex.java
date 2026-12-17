@@ -115,7 +115,7 @@ public class ElasticsearchChunkIndex implements ChunkIndex {
 		catch (JsonProcessingException ex) {
 			throw new IllegalStateException("cannot build bulk request", ex);
 		}
-		HttpResponse<String> response = send(request("/_bulk")
+		HttpResponse<String> response = send(request("/" + index + "/_bulk")
 			.header("Content-Type", "application/x-ndjson")
 			.POST(HttpRequest.BodyPublishers.ofString(payload.toString(), StandardCharsets.UTF_8))
 			.build());
