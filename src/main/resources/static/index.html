@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#f5f3ff">
+    <meta name="theme-color" content="#f8fafc">
     <title>文档管理 · know-engine</title>
     <style>
         :root {
@@ -13,21 +13,26 @@
             --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
                 "Liberation Mono", monospace;
 
-            --bg: #f5f3ff;
+            --bg: #f8fafc;
             --surface: #ffffff;
-            --surface-subtle: #eef2ff;
-            --border: #e0e7ff;
-            --border-strong: #c7d2fe;
+            --surface-subtle: #f1f5f9;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
 
-            --fg: #1e1b4b;
+            --fg: #0f172a;
             --fg-muted: #475569;
             --fg-subtle: #64748b;
 
-            --primary: #4f46e5;
-            --primary-hover: #4338ca;
-            --primary-soft: #eef2ff;
-            --primary-border: #c7d2fe;
+            --primary: #0f172a;
+            --primary-hover: #1e293b;
+            --primary-soft: #f1f5f9;
+            --primary-border: #cbd5e1;
             --on-primary: #ffffff;
+
+            --accent: #0369a1;
+            --accent-hover: #075985;
+            --accent-soft: #e0f2fe;
+            --accent-border: #bae6fd;
 
             --danger: #dc2626;
             --danger-hover: #b91c1c;
@@ -38,12 +43,12 @@
             --success-bg: #ecfdf5;
             --success-border: #a7f3d0;
 
-            --ring: #4f46e5;
-            --radius-lg: 16px;
-            --radius-md: 10px;
-            --radius-sm: 8px;
-            --shadow-sm: 0 1px 2px rgba(30, 27, 75, 0.05);
-            --shadow-md: 0 1px 2px rgba(30, 27, 75, 0.04), 0 12px 32px -20px rgba(30, 27, 75, 0.28);
+            --ring: #0369a1;
+            --radius-lg: 8px;
+            --radius-md: 6px;
+            --radius-sm: 4px;
+            --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+            --shadow-md: 0 4px 12px -4px rgba(15, 23, 42, 0.14);
         }
 
         *,
@@ -63,13 +68,12 @@
         body {
             margin: 0;
             min-height: 100vh;
-            background:
-                radial-gradient(900px 420px at 50% -240px, #e9e6ff 0%, rgba(233, 230, 255, 0) 70%),
-                var(--bg);
+            background: var(--bg);
             color: var(--fg);
             font-family: var(--font-sans);
-            font-size: 15px;
-            line-height: 1.55;
+            font-size: 14px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
         }
 
         button,
@@ -112,51 +116,134 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .page {
-            width: min(1180px, calc(100% - 32px));
-            margin: 32px auto 64px;
+        /* ---------- top bar ---------- */
+
+        .topbar {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
         }
 
-        /* ---------- header ---------- */
-
-        .page-head {
+        .topbar-inner {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 20px;
+            gap: 8px 28px;
+            width: min(1200px, calc(100% - 32px));
+            min-height: 56px;
+            margin: 0 auto;
+            padding: 8px 0;
         }
 
         .brand {
-            display: flex;
+            display: inline-flex;
             align-items: center;
-            gap: 12px;
-            min-width: 0;
+            gap: 10px;
+            color: var(--fg);
+            text-decoration: none;
         }
 
         .brand-mark {
             display: grid;
             place-items: center;
             flex: none;
-            width: 44px;
-            height: 44px;
-            color: var(--primary);
-            background: var(--primary-soft);
-            border: 1px solid var(--primary-border);
-            border-radius: 13px;
+            width: 28px;
+            height: 28px;
+            color: var(--on-primary);
+            background: var(--primary);
+            border-radius: var(--radius-md);
+        }
+
+        .brand-name {
+            font-size: 15px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        .main-nav {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .nav-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-height: 36px;
+            padding: 0 12px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--fg-muted);
+            text-decoration: none;
+            border-radius: var(--radius-md);
+            transition: background-color 0.16s ease, color 0.16s ease;
+        }
+
+        .nav-item:hover {
+            color: var(--fg);
+            background: var(--surface-subtle);
+        }
+
+        .nav-item.is-active {
+            color: var(--fg);
+            font-weight: 600;
+            background: var(--surface-subtle);
+        }
+
+        .nav-item.is-disabled {
+            color: var(--fg-subtle);
+            cursor: not-allowed;
+        }
+
+        .nav-item.is-disabled:hover {
+            background: transparent;
+            color: var(--fg-subtle);
+        }
+
+        .nav-tag {
+            padding: 1px 6px;
+            font-size: 11px;
+            font-weight: 500;
+            line-height: 1.5;
+            color: var(--fg-subtle);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+        }
+
+        .nav-item:focus-visible {
+            outline: 2px solid var(--ring);
+            outline-offset: 2px;
+        }
+
+        /* ---------- layout ---------- */
+
+        .page {
+            width: min(1200px, calc(100% - 32px));
+            margin: 24px auto 56px;
+        }
+
+        .page-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 12px 16px;
+            margin-bottom: 16px;
         }
 
         h1 {
             margin: 0;
-            font-size: 22px;
-            line-height: 1.3;
+            font-size: 20px;
+            font-weight: 600;
+            line-height: 1.35;
             letter-spacing: -0.01em;
         }
 
         .page-sub {
-            margin: 3px 0 0;
-            font-size: 13.5px;
+            margin: 4px 0 0;
+            font-size: 13px;
             color: var(--fg-muted);
         }
 
@@ -164,19 +251,12 @@
             display: flex;
             flex-wrap: wrap;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
         }
 
         .total-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-            padding: 7px 12px;
             font-size: 13px;
             color: var(--fg-muted);
-            background: var(--surface);
-            border: 1px solid var(--border);
-            border-radius: 999px;
             white-space: nowrap;
         }
 
@@ -192,11 +272,11 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            min-height: 44px;
-            padding: 0 16px;
-            font-size: 14px;
-            font-weight: 600;
+            gap: 6px;
+            min-height: 36px;
+            padding: 0 14px;
+            font-size: 13.5px;
+            font-weight: 500;
             line-height: 1;
             color: var(--fg);
             background: var(--surface);
@@ -204,13 +284,14 @@
             border-radius: var(--radius-md);
             white-space: nowrap;
             transition: background-color 0.16s ease, border-color 0.16s ease,
-                color 0.16s ease, box-shadow 0.16s ease;
+                color 0.16s ease;
         }
 
         .btn:focus-visible,
         .page-btn:focus-visible,
         .icon-btn:focus-visible,
-        .select:focus-visible {
+        .select:focus-visible,
+        .dialog:focus-visible {
             outline: 2px solid var(--ring);
             outline-offset: 2px;
         }
@@ -231,8 +312,9 @@
         }
 
         .btn-primary:disabled {
-            background: #a5b4fc;
-            border-color: #a5b4fc;
+            color: #94a3b8;
+            background: #e2e8f0;
+            border-color: #e2e8f0;
         }
 
         .btn-secondary {
@@ -270,12 +352,12 @@
         .btn-danger-ghost {
             color: var(--danger);
             background: var(--surface);
-            border-color: var(--danger-border);
+            border-color: var(--border);
         }
 
         .btn-danger-ghost:hover:not(:disabled) {
             background: var(--danger-bg);
-            border-color: #fca5a5;
+            border-color: var(--danger-border);
         }
 
         .btn-danger-ghost:disabled {
@@ -285,10 +367,9 @@
         }
 
         .btn-sm {
-            min-height: 36px;
-            padding: 0 12px;
+            min-height: 32px;
+            padding: 0 10px;
             font-size: 13px;
-            border-radius: var(--radius-sm);
         }
 
         .icon-btn {
@@ -296,8 +377,8 @@
             align-items: center;
             justify-content: center;
             flex: none;
-            width: 32px;
-            height: 32px;
+            width: 28px;
+            height: 28px;
             padding: 0;
             color: var(--fg-muted);
             background: transparent;
@@ -336,7 +417,7 @@
             color: #991b1b;
             background: var(--danger-bg);
             border: 1px solid var(--danger-border);
-            border-radius: 12px;
+            border-radius: var(--radius-lg);
         }
 
         .retry-banner-head {
@@ -351,8 +432,8 @@
             align-items: center;
             gap: 8px;
             margin: 0;
-            font-size: 14px;
-            font-weight: 700;
+            font-size: 13.5px;
+            font-weight: 600;
         }
 
         .retry-banner .icon-btn {
@@ -387,26 +468,25 @@
 
         .retry-title {
             margin: 0;
-            font-size: 13.5px;
+            font-size: 13px;
             font-weight: 600;
             word-break: break-word;
         }
 
         .retry-detail {
             margin: 2px 0 0;
-            font-size: 13px;
+            font-size: 12.5px;
             color: #7f1d1d;
         }
 
         /* ---------- panels ---------- */
 
         .panel {
-            margin-bottom: 20px;
-            padding: 20px;
+            margin-bottom: 16px;
+            padding: 16px 20px;
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: var(--radius-lg);
-            box-shadow: var(--shadow-md);
         }
 
         .panel-head {
@@ -414,35 +494,36 @@
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 8px 12px;
-            margin-bottom: 14px;
+            gap: 6px 12px;
+            margin-bottom: 12px;
         }
 
         .panel-head h2 {
             margin: 0;
-            font-size: 16px;
+            font-size: 14px;
+            font-weight: 600;
             line-height: 1.4;
         }
 
         .panel-sub {
-            margin: 3px 0 0;
-            font-size: 13px;
-            color: var(--fg-muted);
+            margin: 2px 0 0;
+            font-size: 12.5px;
+            color: var(--fg-subtle);
         }
 
         /* ---------- upload ---------- */
 
         .dropzone {
             position: relative;
-            background: var(--surface-subtle);
-            border: 1.5px dashed var(--border-strong);
-            border-radius: 12px;
+            background: var(--bg);
+            border: 1px dashed var(--border-strong);
+            border-radius: var(--radius-md);
             transition: background-color 0.16s ease, border-color 0.16s ease;
         }
 
         .dropzone:hover {
-            background: #e8ecff;
-            border-color: #a5b4fc;
+            background: var(--surface-subtle);
+            border-color: #94a3b8;
         }
 
         .dropzone:focus-within {
@@ -451,14 +532,14 @@
         }
 
         .dropzone.is-dragover {
-            background: var(--primary-soft);
-            border-color: var(--primary);
+            background: #f0f9ff;
+            border-color: var(--accent);
         }
 
         .dropzone.is-filled {
-            background: #f7f8ff;
+            background: var(--surface);
             border-style: solid;
-            border-color: var(--primary-border);
+            border-color: var(--border-strong);
         }
 
         .dropzone.is-disabled {
@@ -472,8 +553,8 @@
         .dropzone-label {
             display: flex;
             align-items: center;
-            gap: 14px;
-            padding: 20px 18px;
+            gap: 12px;
+            padding: 12px 14px;
             cursor: pointer;
         }
 
@@ -481,61 +562,61 @@
             display: grid;
             place-items: center;
             flex: none;
-            width: 44px;
-            height: 44px;
-            color: var(--primary);
+            width: 32px;
+            height: 32px;
+            color: var(--accent);
             background: var(--surface);
-            border: 1px solid var(--primary-border);
-            border-radius: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
         }
 
         .dz-text {
             display: flex;
             flex-direction: column;
-            gap: 3px;
+            gap: 2px;
             min-width: 0;
         }
 
         .dz-title {
-            font-size: 14.5px;
-            font-weight: 600;
+            font-size: 13.5px;
+            font-weight: 500;
             color: var(--fg);
         }
 
         .dz-meta {
-            font-size: 13px;
+            font-size: 12.5px;
             line-height: 1.5;
-            color: var(--fg-muted);
+            color: var(--fg-subtle);
         }
 
         .file-chip {
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-top: 10px;
-            padding: 8px 10px;
+            margin-top: 8px;
+            padding: 6px 8px;
             font-size: 13px;
-            background: var(--surface-subtle);
+            background: var(--bg);
             border: 1px solid var(--border);
             border-radius: var(--radius-sm);
         }
 
         .file-chip > .icon {
-            color: var(--fg-muted);
+            color: var(--fg-subtle);
         }
 
         .file-name {
             flex: 1 1 auto;
             min-width: 0;
             overflow: hidden;
-            font-weight: 600;
+            font-weight: 500;
             text-overflow: ellipsis;
             white-space: nowrap;
         }
 
         .file-size {
             flex: none;
-            color: var(--fg-muted);
+            color: var(--fg-subtle);
             font-variant-numeric: tabular-nums;
         }
 
@@ -543,8 +624,8 @@
             display: flex;
             align-items: flex-start;
             gap: 6px;
-            margin: 10px 0 0;
-            font-size: 13px;
+            margin: 8px 0 0;
+            font-size: 12.5px;
             font-weight: 500;
             color: var(--danger);
         }
@@ -554,35 +635,35 @@
         }
 
         .progress {
-            margin-top: 12px;
+            margin-top: 10px;
         }
 
         .progress-track {
-            height: 6px;
+            height: 4px;
             overflow: hidden;
-            background: #e4e7ff;
-            border-radius: 999px;
+            background: var(--border);
+            border-radius: 2px;
         }
 
         .progress-bar {
             width: 0;
             height: 100%;
-            background: var(--primary);
-            border-radius: 999px;
+            background: var(--accent);
+            border-radius: 2px;
             transition: width 0.18s ease;
         }
 
         .progress-text {
             margin: 6px 0 0;
             font-size: 12.5px;
-            color: var(--fg-muted);
+            color: var(--fg-subtle);
             font-variant-numeric: tabular-nums;
         }
 
         .upload-actions {
             display: flex;
             justify-content: flex-end;
-            margin-top: 14px;
+            margin-top: 12px;
         }
 
         /* ---------- list states ---------- */
@@ -591,27 +672,27 @@
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 10px;
-            padding: 40px 16px;
+            gap: 8px;
+            padding: 36px 16px;
             text-align: center;
             color: var(--fg-muted);
         }
 
         .state-box p {
             margin: 0;
-            font-size: 14px;
+            font-size: 13.5px;
         }
 
         .state-icon {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            width: 52px;
-            height: 52px;
-            color: var(--primary);
-            background: var(--primary-soft);
-            border: 1px solid var(--primary-border);
-            border-radius: 14px;
+            width: 40px;
+            height: 40px;
+            color: var(--fg-muted);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
         }
 
         .state-error .state-icon {
@@ -621,7 +702,7 @@
         }
 
         .state-title {
-            font-size: 15px !important;
+            font-size: 14px !important;
             font-weight: 600;
             color: var(--fg);
         }
@@ -657,23 +738,41 @@
         .doc-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 14px;
+            table-layout: fixed;
+            font-size: 13.5px;
+        }
+
+        .doc-table th:nth-child(2) {
+            width: 84px;
+        }
+
+        .doc-table th:nth-child(3) {
+            width: 140px;
+        }
+
+        .doc-table th:nth-child(4),
+        .doc-table th:nth-child(5) {
+            width: 140px;
+        }
+
+        .doc-table th:nth-child(6) {
+            width: 88px;
         }
 
         .doc-table th {
-            padding: 10px 12px;
-            font-size: 12.5px;
+            padding: 9px 12px;
+            font-size: 12px;
             font-weight: 600;
-            color: var(--fg-muted);
+            color: var(--fg-subtle);
             text-align: left;
             white-space: nowrap;
             border-bottom: 1px solid var(--border);
         }
 
         .doc-table td {
-            padding: 12px;
+            padding: 11px 12px;
             vertical-align: middle;
-            border-bottom: 1px solid #eef2ff;
+            border-bottom: 1px solid #eef2f6;
         }
 
         .doc-table tbody tr:last-child td {
@@ -685,7 +784,7 @@
         }
 
         .doc-table tbody tr:hover {
-            background: #fafaff;
+            background: var(--bg);
         }
 
         .doc-table tbody tr.row-new {
@@ -694,7 +793,7 @@
 
         @keyframes row-flash {
             from {
-                background: #e0e7ff;
+                background: var(--accent-soft);
             }
 
             to {
@@ -708,10 +807,7 @@
             font-variant-numeric: tabular-nums;
         }
 
-        .col-size {
-            color: var(--fg-muted);
-        }
-
+        .col-size,
         .col-time {
             color: var(--fg-muted);
             font-size: 13px;
@@ -734,15 +830,15 @@
             align-items: center;
             justify-content: center;
             flex: none;
-            width: 40px;
-            height: 40px;
-            font-size: 11px;
+            width: 34px;
+            height: 34px;
+            font-size: 10.5px;
             font-weight: 700;
             letter-spacing: 0.02em;
-            color: var(--primary);
-            background: var(--primary-soft);
-            border: 1px solid var(--primary-border);
-            border-radius: 10px;
+            color: var(--fg-muted);
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
         }
 
         .doc-meta {
@@ -751,71 +847,57 @@
 
         .doc-name {
             overflow: hidden;
-            font-weight: 600;
+            font-weight: 500;
             color: var(--fg);
             text-overflow: ellipsis;
             white-space: nowrap;
         }
 
         .doc-sub {
-            margin-top: 2px;
-            font-size: 12.5px;
+            margin-top: 1px;
+            font-size: 12px;
             color: var(--fg-subtle);
         }
 
-        .status-badge {
+        /* five-stage ingestion progress */
+
+        .status-cell {
             display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 3px 9px;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 128px;
+        }
+
+        .status-track {
+            display: flex;
+            gap: 3px;
+        }
+
+        .status-seg {
+            width: 16px;
+            height: 3px;
+            background: var(--border);
+            border-radius: 1px;
+        }
+
+        .status-seg.is-filled {
+            background: var(--accent);
+        }
+
+        .status-label {
             font-size: 12.5px;
-            font-weight: 600;
-            border: 1px solid transparent;
-            border-radius: 999px;
+            font-weight: 500;
+            color: var(--fg-muted);
             white-space: nowrap;
         }
 
-        .status-dot {
-            width: 6px;
-            height: 6px;
-            background: currentColor;
-            border-radius: 50%;
+        .status-label.is-final {
+            font-weight: 600;
+            color: var(--fg);
         }
 
-        .status-init {
-            color: #475569;
-            background: #f1f5f9;
-            border-color: #cbd5e1;
-        }
-
-        .status-uploaded {
-            color: #3730a3;
-            background: #eef2ff;
-            border-color: #c7d2fe;
-        }
-
-        .status-converted {
-            color: #0e7490;
-            background: #ecfeff;
-            border-color: #a5f3fc;
-        }
-
-        .status-chunked {
-            color: #b45309;
-            background: #fffbeb;
-            border-color: #fde68a;
-        }
-
-        .status-vector {
-            color: #047857;
-            background: #ecfdf5;
-            border-color: #a7f3d0;
-        }
-
-        .status-unknown {
-            color: #475569;
-            background: #f8fafc;
-            border-color: #cbd5e1;
+        .status-unknown .status-label {
+            color: var(--fg-subtle);
         }
 
         /* ---------- pagination ---------- */
@@ -826,15 +908,15 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            margin-top: 16px;
-            padding-top: 14px;
+            margin-top: 14px;
+            padding-top: 12px;
             border-top: 1px solid var(--border);
         }
 
         .pagination-info {
             margin: 0;
-            font-size: 13px;
-            color: var(--fg-muted);
+            font-size: 12.5px;
+            color: var(--fg-subtle);
             font-variant-numeric: tabular-nums;
         }
 
@@ -849,14 +931,14 @@
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            font-size: 13px;
+            font-size: 12.5px;
             color: var(--fg-muted);
             white-space: nowrap;
         }
 
         .select {
-            min-height: 36px;
-            padding: 0 8px;
+            min-height: 32px;
+            padding: 0 6px;
             font-size: 13px;
             color: var(--fg);
             background: var(--surface);
@@ -873,22 +955,22 @@
         .pager {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
+            gap: 2px;
         }
 
         .page-numbers {
             display: inline-flex;
             align-items: center;
-            gap: 4px;
+            gap: 2px;
         }
 
         .page-btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 36px;
-            height: 36px;
-            padding: 0 10px;
+            min-width: 32px;
+            height: 32px;
+            padding: 0 8px;
             font-size: 13px;
             font-weight: 500;
             color: var(--fg-muted);
@@ -921,8 +1003,8 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 24px;
-            height: 36px;
+            min-width: 20px;
+            height: 32px;
             font-size: 13px;
             color: var(--fg-subtle);
         }
@@ -937,45 +1019,46 @@
         /* ---------- dialog ---------- */
 
         .dialog {
-            width: min(440px, calc(100vw - 32px));
+            width: min(420px, calc(100vw - 32px));
             padding: 0;
             color: var(--fg);
             background: var(--surface);
-            border: none;
+            border: 1px solid var(--border);
             border-radius: var(--radius-lg);
-            box-shadow: 0 24px 64px -24px rgba(30, 27, 75, 0.45);
+            box-shadow: 0 16px 40px -16px rgba(15, 23, 42, 0.35);
         }
 
         .dialog::backdrop {
-            background: rgba(30, 27, 75, 0.45);
+            background: rgba(15, 23, 42, 0.45);
         }
 
         .dialog-body {
-            padding: 22px;
+            padding: 20px;
         }
 
         .dialog-icon {
             display: grid;
             place-items: center;
-            width: 40px;
-            height: 40px;
+            width: 36px;
+            height: 36px;
             margin-bottom: 12px;
             color: var(--danger);
             background: var(--danger-bg);
             border: 1px solid var(--danger-border);
-            border-radius: 12px;
+            border-radius: var(--radius-md);
         }
 
         .dialog h2 {
             margin: 0 0 6px;
-            font-size: 17px;
+            font-size: 16px;
+            font-weight: 600;
             line-height: 1.4;
         }
 
         .dialog-desc {
             margin: 0;
-            font-size: 14px;
-            line-height: 1.65;
+            font-size: 13.5px;
+            line-height: 1.6;
             color: var(--fg-muted);
         }
 
@@ -983,7 +1066,7 @@
             margin: 12px 0 0;
             padding: 8px 10px;
             font-size: 13px;
-            background: var(--surface-subtle);
+            background: var(--bg);
             border: 1px solid var(--border);
             border-radius: var(--radius-sm);
             word-break: break-word;
@@ -991,22 +1074,22 @@
 
         .dialog-doc-name {
             display: block;
-            font-weight: 600;
+            font-weight: 500;
             color: var(--fg);
         }
 
         .dialog-doc-id {
             display: block;
             margin-top: 2px;
-            font-size: 12.5px;
-            color: var(--fg-muted);
+            font-size: 12px;
+            color: var(--fg-subtle);
         }
 
         .dialog-actions {
             display: flex;
             justify-content: flex-end;
-            gap: 10px;
-            margin-top: 18px;
+            gap: 8px;
+            margin-top: 16px;
         }
 
         /* ---------- toast ---------- */
@@ -1028,11 +1111,12 @@
             align-items: flex-start;
             gap: 8px;
             padding: 10px 12px;
-            font-size: 13.5px;
+            font-size: 13px;
             line-height: 1.5;
             background: var(--surface);
             border: 1px solid var(--border);
-            border-radius: var(--radius-md);
+            border-left: 3px solid var(--fg-subtle);
+            border-radius: var(--radius-sm);
             box-shadow: var(--shadow-md);
             pointer-events: auto;
             animation: toast-in 0.2s ease-out;
@@ -1046,18 +1130,21 @@
             color: #065f46;
             background: var(--success-bg);
             border-color: var(--success-border);
+            border-left-color: var(--success);
         }
 
         .toast.is-error {
             color: #991b1b;
             background: var(--danger-bg);
             border-color: var(--danger-border);
+            border-left-color: var(--danger);
         }
 
         .toast.is-info {
-            color: #3730a3;
-            background: var(--primary-soft);
-            border-color: var(--primary-border);
+            color: #075985;
+            background: var(--accent-soft);
+            border-color: var(--accent-border);
+            border-left-color: var(--accent);
         }
 
         @keyframes toast-in {
@@ -1074,7 +1161,7 @@
 
         /* ---------- responsive ---------- */
 
-        @media (max-width: 820px) {
+        @media (max-width: 960px) {
             .doc-table thead {
                 position: absolute;
                 width: 1px;
@@ -1096,7 +1183,7 @@
                 margin-bottom: 10px;
                 padding: 12px;
                 border: 1px solid var(--border);
-                border-radius: 12px;
+                border-radius: var(--radius-md);
             }
 
             .doc-table tr:last-child {
@@ -1116,7 +1203,7 @@
                 content: attr(data-label);
                 flex: none;
                 font-size: 12.5px;
-                color: var(--fg-muted);
+                color: var(--fg-subtle);
             }
 
             .doc-table td.col-doc {
@@ -1157,26 +1244,34 @@
         }
 
         @media (max-width: 560px) {
+            .topbar-inner,
             .page {
                 width: calc(100% - 24px);
+            }
+
+            .topbar-inner {
+                gap: 4px 16px;
+            }
+
+            .page {
                 margin: 20px auto 40px;
             }
 
             .panel {
-                padding: 16px;
+                padding: 14px;
             }
 
             h1 {
-                font-size: 20px;
+                font-size: 18px;
             }
 
-            .brand-mark {
-                width: 40px;
-                height: 40px;
+            .head-actions {
+                width: 100%;
+                justify-content: space-between;
             }
 
             .dropzone-label {
-                padding: 16px 14px;
+                padding: 12px;
             }
 
             .upload-actions .btn {
@@ -1210,20 +1305,50 @@
     </style>
 </head>
 <body>
-<div class="page">
-    <header class="page-head">
-        <div class="brand">
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="/" aria-label="know-engine 首页">
             <span class="brand-mark" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false">
-                    <path d="M12 7v14"></path>
-                    <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"></path>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <path d="M14 2v6h6"></path>
+                    <path d="M8 13h8"></path>
+                    <path d="M8 17h5"></path>
                 </svg>
             </span>
-            <div>
-                <h1>文档管理</h1>
-                <p class="page-sub">上传、查看并删除知识库文档，跟踪摄取进度。</p>
-            </div>
+            <span class="brand-name">know-engine</span>
+        </a>
+        <nav class="main-nav" aria-label="主导航">
+            <a class="nav-item is-active" href="/" aria-current="page">
+                <span class="icon" style="width:15px;height:15px" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                        <path d="M14 2v6h6"></path>
+                    </svg>
+                </span>
+                文档管理
+            </a>
+            <span class="nav-item is-disabled" aria-disabled="true" title="AI 问答页面即将开放">
+                <span class="icon" style="width:15px;height:15px" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+                         stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                </span>
+                AI 问答
+                <span class="nav-tag">即将开放</span>
+            </span>
+        </nav>
+    </div>
+</header>
+
+<main class="page">
+    <header class="page-head">
+        <div>
+            <h1>文档管理</h1>
+            <p class="page-sub">上传、查看并删除知识库文档，跟踪摄取进度。</p>
         </div>
         <div class="head-actions">
             <span class="total-pill">共 <strong id="total-count">—</strong> 份文档</span>
@@ -1283,7 +1408,7 @@
                        aria-describedby="upload-hint upload-error">
                 <label class="dropzone-label" for="document-file">
                     <span class="dz-icon" aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                              stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
                              focusable="false">
                             <path d="M12 16V4"></path>
@@ -1340,7 +1465,7 @@
 
             <div class="upload-actions">
                 <button id="upload" class="btn btn-primary" type="submit" disabled>
-                    <svg class="btn-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    <svg class="btn-icon" width="15" height="15" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                          aria-hidden="true" focusable="false">
                         <path d="M12 16V4"></path>
@@ -1368,7 +1493,7 @@
 
         <div id="list-error" class="state-box state-error" role="alert" hidden>
             <span class="state-icon" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                     <circle cx="12" cy="12" r="10"></circle>
                     <path d="M12 8v4"></path>
@@ -1381,7 +1506,7 @@
 
         <div id="list-empty" class="state-box" hidden>
             <span class="state-icon" aria-hidden="true">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                     <path d="M22 12h-6l-2 3h-4l-2-3H2"></path>
                     <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
@@ -1438,13 +1563,13 @@
             </div>
         </nav>
     </section>
-</div>
+</main>
 
 <dialog id="delete-dialog" class="dialog" aria-labelledby="delete-dialog-title"
         aria-describedby="delete-dialog-desc">
     <div class="dialog-body">
         <span class="dialog-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" focusable="false">
                 <path d="M3 6h18"></path>
                 <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -1462,7 +1587,7 @@
         <div class="dialog-actions">
             <button id="dialog-cancel" class="btn btn-secondary" type="button">取消</button>
             <button id="dialog-confirm" class="btn btn-danger" type="button">
-                <span class="spinner spinner-sm" id="dialog-spinner" aria-hidden="true" hidden></span>
+                <span class="spinner" id="dialog-spinner" aria-hidden="true" hidden></span>
                 <span id="dialog-confirm-label">删除文档</span>
             </button>
         </div>
@@ -1482,11 +1607,11 @@
         const POLL_INTERVAL_MS = 3000;
         const NON_TERMINAL_STATUSES = new Set(['INIT', 'UPLOADED', 'CONVERTED', 'CHUNKED']);
         const STATUS_META = {
-            INIT: { label: '已创建', cls: 'status-init' },
-            UPLOADED: { label: '已上传', cls: 'status-uploaded' },
-            CONVERTED: { label: '已转换', cls: 'status-converted' },
-            CHUNKED: { label: '已分段', cls: 'status-chunked' },
-            VECTOR_STORED: { label: '向量存储完成', cls: 'status-vector' }
+            INIT: { label: '已创建', rank: 1, cls: 'status-init' },
+            UPLOADED: { label: '已上传', rank: 2, cls: 'status-uploaded' },
+            CONVERTED: { label: '已转换', rank: 3, cls: 'status-converted' },
+            CHUNKED: { label: '已分块', rank: 4, cls: 'status-chunked' },
+            VECTOR_STORED: { label: '向量存储完成', rank: 5, cls: 'status-vector' }
         };
         const ICON_PATHS = {
             trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
@@ -1770,14 +1895,25 @@
                 tdStatus.dataset.label = '状态';
                 const statusCode = String(item.status || '').toUpperCase();
                 const statusMeta = STATUS_META[statusCode]
-                    || { label: item.status ? String(item.status) : '未知状态', cls: 'status-unknown' };
-                const statusBadge = document.createElement('span');
-                statusBadge.className = 'status-badge ' + statusMeta.cls;
-                const dot = document.createElement('span');
-                dot.className = 'status-dot';
-                dot.setAttribute('aria-hidden', 'true');
-                statusBadge.append(dot, document.createTextNode(statusMeta.label));
-                tdStatus.append(statusBadge);
+                    || { label: item.status ? String(item.status) : '未知状态', rank: 0, cls: 'status-unknown' };
+                const statusCell = document.createElement('span');
+                statusCell.className = 'status-cell ' + statusMeta.cls;
+                if (statusMeta.rank > 0) {
+                    const track = document.createElement('span');
+                    track.className = 'status-track';
+                    track.setAttribute('aria-hidden', 'true');
+                    for (let i = 1; i <= 5; i++) {
+                        const seg = document.createElement('span');
+                        seg.className = 'status-seg' + (i <= statusMeta.rank ? ' is-filled' : '');
+                        track.append(seg);
+                    }
+                    statusCell.append(track);
+                }
+                const statusLabel = document.createElement('span');
+                statusLabel.className = 'status-label' + (statusCode === 'VECTOR_STORED' ? ' is-final' : '');
+                statusLabel.textContent = statusMeta.label;
+                statusCell.append(statusLabel);
+                tdStatus.append(statusCell);
                 tr.append(tdStatus);
 
                 const tdCreated = document.createElement('td');
